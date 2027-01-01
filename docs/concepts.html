@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarot ARPG concepts</title>
+<meta name="claude:search" content="A visual pitch page for a top-down action roguelite where every skill is a tarot card. It shows a mock-up of a fight, answers four design questions with small illustrations, ranks five gameplay variations with drawn tarot cards and bars, lists a grid of Major Arcana and suit combinations, and lays out a four-week game jam plan. Dark plum page with bone-coloured cards, gold, red and blue accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1a1020;--bg2:#24152a;--panel:#2d1c32;--red2:#4a1512;--bone:#f1e4c3;--ink:#f3ead8;--soft:#d6c6cf;--red:#e4472c;--blue:#6b8ff2;--gold:#f2b134;--line:#3d2a42}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;color-scheme:dark}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0 0 .45em;color:var(--bone);font-weight:700}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.6vw,40px)}
+h3{font-size:21px}
+p{margin:0 0 .8em;max-width:68ch}
+a{color:var(--gold)}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:"Alegreya Sans",sans-serif}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{border-radius:16px}
+.lead{font-size:20px;color:var(--bone)}
+.lead b{color:var(--gold)}
+.note{color:var(--soft);font-size:16px}
+nav.scroll{display:flex;gap:10px;overflow-x:auto;margin-top:22px;padding-bottom:4px}
+nav a{flex:none;color:var(--bone);border:1px solid var(--line);border-radius:999px;padding:0 18px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
+nav a:hover,nav a:focus-visible{border-color:var(--gold);outline:none}
+.alt{background:var(--bg2)}
+.qs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;margin-top:20px}
+.q svg{background:var(--panel);border-radius:12px;margin-bottom:14px}
+.q h3{font-size:19px;margin-bottom:.3em}
+.q b{display:block;color:var(--gold);font-size:18px;margin-bottom:4px}
+.q p{font-size:16px;color:var(--soft)}
+.var{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,52px);align-items:center;padding-block:34px;border-top:1px solid var(--line)}
+.var:first-of-type{border-top:0}
+.var svg{background:var(--panel);border-radius:14px}
+.rn{font-family:Cinzel,serif;color:var(--gold);font-weight:700}
+.var h3{font-size:clamp(24px,2.6vw,30px)}
+.var h3 .rn{margin-right:10px}
+.tag{display:inline-block;background:var(--gold);color:#1d1418;font:700 14px/1 "Alegreya Sans",sans-serif;border-radius:999px;padding:6px 12px;vertical-align:middle;margin-left:6px}
+.tag.b{background:var(--blue)}
+.var p{color:var(--soft)}
+.var p b{color:var(--bone)}
+.bars{display:grid;gap:9px;margin-top:16px;max-width:440px}
+.bar{display:grid;grid-template-columns:9em minmax(0,1fr);gap:12px;align-items:center;font-size:15px;color:var(--soft)}
+.bar i{display:block;height:10px;border-radius:5px;background:#3a2740;position:relative}
+.bar i::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--w);background:var(--c);border-radius:5px}
+.combo{background:var(--red2)}
+.combo .scroll{overflow-x:auto;margin-top:20px}
+table{border-collapse:collapse;width:100%;min-width:780px}
+th,td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(241,228,195,.18);font-size:15px}
+th{font-family:Cinzel,serif;color:var(--bone);font-size:17px;white-space:nowrap}
+th small,td small{display:block;font:400 14px/1.35 "Alegreya Sans",sans-serif;color:#e8c9bd;white-space:normal}
+td.name{font-family:Cinzel,serif;font-weight:700;color:var(--bone);font-size:16px;width:24%}
+.ic{display:inline-block;width:26px;height:26px;vertical-align:-6px;margin-right:6px}
+.figs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;margin:26px 0 34px}
+.fig b{display:block;font-family:Cinzel,serif;font-size:clamp(40px,5vw,60px);color:var(--gold);line-height:1}
+.fig span{color:var(--soft);font-size:16px}
+.weeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.week{background:var(--bg2);border-radius:14px;padding:20px}
+.week .rn{font-size:15px}
+.week h3{margin:.2em 0 .4em}
+.week p{font-size:16px;color:var(--soft);margin-bottom:.6em}
+.week .done{color:var(--bone);font-size:15px;margin:0}
+.week .done b{color:var(--gold)}
+.roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px}
+.role{border-top:2px solid var(--line);padding-top:12px}
+.role b{display:block;color:var(--bone);font-size:18px}
+.role span{color:var(--soft);font-size:16px}
+footer{background:var(--gold);color:#1d1418}
+footer p{font-size:19px;margin:0;max-width:none}
+footer b{font-family:Cinzel,serif}
+@media(max-width:980px){.qs,.weeks,.roles{grid-template-columns:repeat(2,minmax(0,1fr))}.figs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:860px){.hero,.var{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.scroll .name{position:sticky;left:0;width:36vw;background:var(--red2);z-index:1}}
+@media(max-width:520px){.qs,.weeks,.roles{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#f2b134"/></marker></defs></svg>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <h1>Tarot ARPG: five ways to build it</h1>
+   <p class="lead"><b>Build variation I, the Spread, as the core.</b> With a month, add II, the Fool's Journey, in week 3, and deal some cards reversed.</p>
+   <p class="note">A top-down action roguelite where every skill is a tarot card. The picture is a mock-up of the Spread mid-fight.</p>
+   <nav class="scroll" aria-label="Sections"><a href="#questions">Four questions</a><a href="#variations">Five variations</a><a href="#combos">Combinations</a><a href="#plan">Month plan</a></nav>
+  </div>
+  <div id="hero"></div>
+ </div>
+</header>
+
+<section class="band alt" id="questions">
+ <div class="wrap">
+  <h2>Your four questions, answered</h2>
+  <div class="qs">
+   <div class="q"><div id="q1"></div><h3>How many cards at once?</h3><b>Three</b><p>A three-card spread (Past, Present, Future) on Q, W, E, plus a basic attack and a dodge. Five or six cooldowns is too many for someone playing for 10 minutes.</p></div>
+   <div class="q"><div id="q2"></div><h3>When do you get cards?</h3><b>After every room</b><p>Clear a room, pick 1 of 3. About 10 rooms and a boss per run: 15 to 20 minutes.</p></div>
+   <div class="q"><div id="q3"></div><h3>Suits: skills or boosts?</h3><b>Boosts</b><p>Majors are the skills. Suits slot into them and change how they work. That's where the combinations come from.</p></div>
+   <div class="q"><div id="q4"></div><h3>Keep anything after death?</h3><b>Nothing, for the jam</b><p>Judges play once, so unlocks are work nobody sees. Stretch goal: carry one card into the next run.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="variations">
+ <div class="wrap">
+  <h2>Five variations, best odds first</h2>
+  <p class="note">Bars are my estimates for a four-person team with a month.</p>
+
+  <article class="var">
+   <div id="v1"></div>
+   <div>
+    <h3><span class="rn">I</span>The Spread <span class="tag">Build this</span></h3>
+    <p>Three slots named Past, Present and Future, each holding one Major Arcana skill. Suit cards slot into the Majors and change how they work.</p>
+    <p><b>Why it works:</b> 10 Majors and 4 suits give 40 combinations from only 14 cards of content.</p>
+    <p><b>Risk:</b> the loop is familiar from room-based roguelites, so the art and world have to make it stand out.</p>
+    <div class="bars">
+     <div class="bar">Odds of a good game<i style="--w:85%;--c:var(--gold)"></i></div>
+     <div class="bar">Build cost<i style="--w:45%;--c:var(--red)"></i></div>
+     <div class="bar">Stands out<i style="--w:50%;--c:var(--blue)"></i></div>
+    </div>
+   </div>
+  </article>
+
+  <article class="var">
+   <div id="v2"></div>
+   <div>
+    <h3><span class="rn">II</span>The Fool's Journey <span class="tag b">Add in week 3</span></h3>
+    <p>You play the Fool, card 0, walking through the Major Arcana, which is the story tarot already tells. Each exit door shows a card that sets the next room's hazard and its reward. Bosses are Majors: beat one and take its card.</p>
+    <p><b>Why it works:</b> gives Layer the world and story, and combines St0nyE's bosses with Kermit's card-shaped levels.</p>
+    <p><b>Risk:</b> bosses are the most expensive thing to build. Plan two.</p>
+    <div class="bars">
+     <div class="bar">Odds of a good game<i style="--w:80%;--c:var(--gold)"></i></div>
+     <div class="bar">Build cost<i style="--w:65%;--c:var(--red)"></i></div>
+     <div class="bar">Stands out<i style="--w:80%;--c:var(--blue)"></i></div>
+    </div>
+   </div>
+  </article>
+
+  <article class="var">
+   <div id="v3"></div>
+   <div>
+    <h3><span class="rn">III</span>Upright / Reversed</h3>
+    <p>Every card has two sides. One key flips your whole spread mid-fight: upright guards, reversed attacks.</p>
+    <p><b>Why it works:</b> the most dynamic, skill-based option, and it looks great in a trailer.</p>
+    <p><b>Risk:</b> doubles the work on every ability. Cheap version for week 3: some offered cards arrive reversed, stronger but with a drawback.</p>
+    <div class="bars">
+     <div class="bar">Odds of a good game<i style="--w:65%;--c:var(--gold)"></i></div>
+     <div class="bar">Build cost<i style="--w:75%;--c:var(--red)"></i></div>
+     <div class="bar">Stands out<i style="--w:75%;--c:var(--blue)"></i></div>
+    </div>
+   </div>
+  </article>
+
+  <article class="var">
+   <div id="v4"></div>
+   <div>
+    <h3><span class="rn">IV</span>The Reading</h3>
+    <p>A three-card reading at the start sets up the run: Past is your first skill, Present a world rule such as darkness, Future the boss waiting at the end.</p>
+    <p><b>Why it works:</b> lots of variety from little content. It's cthor93's "acts like a reading".</p>
+    <p><b>Risk:</b> weak on its own. Best as the opening screen of I.</p>
+    <div class="bars">
+     <div class="bar">Odds of a good game<i style="--w:55%;--c:var(--gold)"></i></div>
+     <div class="bar">Build cost<i style="--w:30%;--c:var(--red)"></i></div>
+     <div class="bar">Stands out<i style="--w:55%;--c:var(--blue)"></i></div>
+    </div>
+   </div>
+  </article>
+
+  <article class="var">
+   <div id="v5"></div>
+   <div>
+    <h3><span class="rn">V</span>The Shuffle</h3>
+    <p>Skills come from a hand that refills. Cast a card and it goes to the discard pile, and the next one is drawn.</p>
+    <p><b>Why it works:</b> every fight forces you to improvise.</p>
+    <p><b>Risk:</b> it plays like a card game, which St0nyE doesn't want. Lowest odds.</p>
+    <div class="bars">
+     <div class="bar">Odds of a good game<i style="--w:35%;--c:var(--gold)"></i></div>
+     <div class="bar">Build cost<i style="--w:50%;--c:var(--red)"></i></div>
+     <div class="bar">Stands out<i style="--w:60%;--c:var(--blue)"></i></div>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<section class="band combo" id="combos">
+ <div class="wrap">
+  <h2>Six Majors and four suits already make 24 skills</h2>
+  <p>Each suit has one job, so players can guess a combination before they try it: Wands burn, Cups heal, Swords multiply and pierce, Pentacles protect and pay.</p>
+  <div class="scroll"><table id="ctable"></table></div>
+ </div>
+</section>
+
+<section class="band" id="plan">
+ <div class="wrap">
+  <h2>One month, four people</h2>
+  <p>Feature freeze on day 22 leaves a week for polish, which is where jam games win or lose.</p>
+  <div class="figs">
+   <div class="fig"><b>10</b><span>Major Arcana skills</span></div>
+   <div class="fig"><b>4</b><span>suits, 40 combinations</span></div>
+   <div class="fig"><b>6</b><span>enemy types</span></div>
+   <div class="fig"><b>2</b><span>bosses</span></div>
+   <div class="fig"><b>16</b><span>handmade rooms, shuffled</span></div>
+  </div>
+  <div class="weeks">
+   <div class="week"><span class="rn">Week I</span><h3>Feel</h3><p>Move, dodge, basic attack, 3 enemy types, 1 arena. Grey boxes are fine. Lock the art style.</p><p class="done"><b>Done when:</b> fighting 10 enemies is fun with no cards at all.</p></div>
+   <div class="week"><span class="rn">Week II</span><h3>Cards</h3><p>6 Majors, 4 suits, the three-slot spread, pick 1 of 3 after each room, 8 rooms.</p><p class="done"><b>Done when:</b> a full run works start to finish.</p></div>
+   <div class="week"><span class="rn">Week III</span><h3>Journey</h3><p>Card doors with room hazards, 2 bosses, reversed cards. Grow to 10 Majors and 16 rooms. Final art and sound go in.</p><p class="done"><b>Done when:</b> a stranger finishes a run without help.</p></div>
+   <div class="week"><span class="rn">Week IV</span><h3>Polish</h3><p>Hit-stop, screen shake, sound, balance, a 30-second tutorial, the jam page and a trailer.</p><p class="done"><b>Done when:</b> submitted two days early.</p></div>
+  </div>
+  <h3 style="margin-top:34px">Four roles</h3>
+  <div class="roles">
+   <div class="role"><b>Combat and feel</b><span>Player, enemies, hit-stop, camera.</span></div>
+   <div class="role"><b>Cards and runs</b><span>Card data, combinations, rooms, rewards, bosses.</span></div>
+   <div class="role"><b>Art lead</b><span>One style, the AI image pipeline, card art and sprites, all kept consistent.</span></div>
+   <div class="role"><b>World, sound and page</b><span>Room layouts, audio, UI, story text, trailer, jam page.</span></div>
+  </div>
+  <p class="note" style="margin-top:26px">AI tools: card art is where image generation shines and animation is where it struggles. Keep the hero simple and seen from above. The classic 1909 tarot art is public domain, so it's a free style reference.</p>
+ </div>
+</section>
+
+<footer class="band"><div class="wrap"><p><b>Next step:</b> post this page in your team chat and have everyone vote for their top two variations.</p></div></footer>
+
+<script>
+{
+const C={bone:'#f1e4c3',ink:'#1d1418',red:'#e4472c',blue:'#3b6fe0',gold:'#f2b134',steel:'#dfe4ec',wood:'#8a5a2b',leaf:'#5f9a4f'};
+const K=C.ink;
+const sw=`stroke="${K}" stroke-width="3" stroke-linejoin="round"`;
+const f1=v=>v.toFixed(1);
+const pts=(cx,cy,R,r,n)=>Array.from({length:n*2},(_,i)=>{const a=Math.PI*i/n-Math.PI/2,d=i%2?r:R;return f1(cx+d*Math.cos(a))+','+f1(cy+d*Math.sin(a))}).join(' ');
+const rays=(cx,cy,r1,r2,n,col,w)=>Array.from({length:n},(_,i)=>{const a=2*Math.PI*i/n;return `<line x1="${f1(cx+r1*Math.cos(a))}" y1="${f1(cy+r1*Math.sin(a))}" x2="${f1(cx+r2*Math.cos(a))}" y2="${f1(cy+r2*Math.sin(a))}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`}).join('');
+const penta=(cx,cy,r)=>[0,2,4,1,3].map(i=>{const a=2*Math.PI*i/5-Math.PI/2;return f1(cx+r*Math.cos(a))+','+f1(cy+r*Math.sin(a))}).join(' ');
+const roman=n=>{const m=[[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const [v,r] of m){while(n>=v){s+=r;n-=v}}return s||'0'};
+
+const SYM={
+ tower:`<path d="M38 94V34h24v60z" fill="#cdb98f" ${sw}/><path d="M34 34V22h7v6h6v-6h6v6h6v-6h7v12z" fill="#cdb98f" ${sw}/><rect x="46" y="46" width="8" height="13" rx="4" fill="${K}"/><path d="M80 2 63 24h9L56 46l26-26h-10l10-18z" fill="${C.gold}" ${sw}/><path d="M24 94c2-10 9-8 8-18 8 7 7 13 5 18zM63 94c2-8 8-7 7-15 7 6 6 11 4 15z" fill="${C.red}"/>`,
+ star:`<polygon points="${pts(50,52,40,15,8)}" fill="${C.gold}" ${sw}/><polygon points="${pts(14,14,9,3,4)}" fill="${C.blue}"/><polygon points="${pts(86,88,9,3,4)}" fill="${C.blue}"/>`,
+ moon:`<path d="M66 18A34 34 0 1 0 66 82A32 32 0 0 1 66 18z" fill="${C.gold}" ${sw}/><polygon points="${pts(80,28,7,2.5,4)}" fill="${C.blue}"/><polygon points="${pts(84,64,6,2,4)}" fill="${C.blue}"/>`,
+ death:`<path d="M30 94 66 10" stroke="${K}" stroke-width="6" stroke-linecap="round"/><path d="M66 10C46 2 22 10 12 30 28 20 46 18 62 22z" fill="${C.steel}" ${sw}/><circle cx="72" cy="80" r="9" fill="${C.red}" ${sw}/>`,
+ chariot:`<circle cx="52" cy="52" r="32" fill="none" stroke="${K}" stroke-width="6"/>${rays(52,52,9,30,8,K,4)}<circle cx="52" cy="52" r="9" fill="${C.gold}" ${sw}/><path d="M4 30h10M2 52h10M4 74h10" stroke="${C.red}" stroke-width="4" stroke-linecap="round"/>`,
+ hanged:`<path d="M18 12h64" stroke="${C.wood}" stroke-width="7" stroke-linecap="round"/><path d="M50 12v18" stroke="${K}" stroke-width="3"/><path d="M50 30v30M50 32l12 10M50 44l-12 12M50 44l12 12" stroke="${K}" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="72" r="15" fill="none" stroke="${C.gold}" stroke-width="4"/><circle cx="50" cy="72" r="8" fill="#e9c7a0" ${sw}/>`
+};
+const SUIT={
+ wands:`<path d="M26 88 74 16" stroke="${C.wood}" stroke-width="10" stroke-linecap="round"/><ellipse cx="40" cy="60" rx="10" ry="4" transform="rotate(-30 40 60)" fill="${C.leaf}"/><ellipse cx="60" cy="40" rx="10" ry="4" transform="rotate(30 60 40)" fill="${C.leaf}"/><path d="M78 2c10 9 8 20-2 22-9-2-10-12 2-22z" fill="${C.red}"/>`,
+ cups:`<path d="M26 18h48c0 26-12 38-24 38S26 44 26 18z" fill="${C.blue}" ${sw}/><path d="M50 56v22M34 86h32" stroke="${K}" stroke-width="6" stroke-linecap="round"/>`,
+ swords:`<path d="M50 6 57 20V64H43V20z" fill="${C.steel}" ${sw}/><path d="M30 66h40" stroke="${K}" stroke-width="7" stroke-linecap="round"/><path d="M50 70v16" stroke="${C.wood}" stroke-width="8" stroke-linecap="round"/><circle cx="50" cy="91" r="5" fill="${C.gold}"/>`,
+ pentacles:`<circle cx="50" cy="50" r="38" fill="${C.gold}" ${sw}/><polygon points="${penta(50,52,28)}" fill="none" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>`
+};
+const SCOL={wands:C.red,cups:C.blue,swords:'#aab4c8',pentacles:C.gold};
+
+const card=o=>{
+ const {x=0,y=0,w=80,h=128,n,name,sym,rot=0,rev=false,back=false,edge,dim=false}=o;
+ const r=w*.08,s=w*.8,big=w>=58;
+ let g=`<g transform="translate(${x} ${y}) rotate(${rot+(rev?180:0)})"${dim?' opacity=".35"':''}>`;
+ g+=`<rect x="${-w/2+(rev?-3:3)}" y="${-h/2+(rev?-4:4)}" width="${w}" height="${h}" rx="${r}" fill="#000" opacity=".35"/>`;
+ if(edge)g+=`<rect x="${-w/2-6}" y="${-h/2-6}" width="${w+12}" height="${h+12}" rx="${r+6}" fill="none" stroke="${edge}" stroke-width="3" opacity=".8"/>`;
+ if(back){
+  g+=`<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="${r}" fill="#6b1d2a" stroke="${K}" stroke-width="2"/><rect x="${-w/2+w*.08}" y="${-h/2+w*.08}" width="${w*.84}" height="${h-w*.16}" rx="${r*.6}" fill="none" stroke="${C.gold}" stroke-width="1.5" opacity=".8"/><polygon points="${pts(0,0,w*.26,w*.1,8)}" fill="${C.gold}" opacity=".85"/>`;
+  return g+'</g>';
+ }
+ g+=`<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="${r}" fill="${C.bone}" stroke="${K}" stroke-width="2"/><rect x="${-w/2+w*.07}" y="${-h/2+w*.07}" width="${w*.86}" height="${h-w*.14}" rx="${r*.5}" fill="none" stroke="${K}" stroke-width="1.2" opacity=".55"/>`;
+ if(big&&n!=null)g+=`<text x="0" y="${f1(-h/2+h*.13)}" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="${f1(h*.085)}" fill="${K}">${roman(n)}</text>`;
+ const sy=big?-h/2+h*.18:-s/2;
+ g+=`<g transform="translate(${f1(-s/2)} ${f1(sy)}) scale(${s/100})">${SYM[sym]||SUIT[sym]||''}</g>`;
+ if(big&&name){const fs=Math.min(h*.07,w*.11);g+=`<text x="0" y="${f1(h/2-h*.075)}" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="${f1(fs)}" fill="${K}"${name.length>10?` textLength="${f1(w*.78)}" lengthAdjust="spacingAndGlyphs"`:''}>${name}</text>`}
+ return g+'</g>';
+};
+const gem=(x,y,r,suit)=>suit?`<circle cx="${x}" cy="${y}" r="${r}" fill="${C.bone}" stroke="${SCOL[suit]}" stroke-width="3"/><g transform="translate(${f1(x-r*.75)} ${f1(y-r*.75)}) scale(${r*1.5/100})">${SUIT[suit]}</g>`:`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${C.bone}" stroke-width="2" stroke-dasharray="4 4" opacity=".6"/>`;
+const T=(x,y,s,t,o='')=>`<text x="${x}" y="${y}" font-size="${s}" fill="${C.bone}" ${o}>${t}</text>`;
+const TM=(x,y,s,t,o='')=>T(x,y,s,t,`text-anchor="middle" ${o}`);
+const halo=`stroke="#2d1c32" stroke-width="6" paint-order="stroke"`;
+
+/* hero scene */
+const husk=(x,y,hit=false)=>`<g transform="translate(${x} ${y})"><ellipse cx="5" cy="14" rx="17" ry="7" fill="#000" opacity=".4"/><path d="M-9-6-15-19-3-10zM9-6 15-19 3-10z" fill="#5a3447" stroke="#1a0c14" stroke-width="2"/><circle r="14" fill="${hit?'#f7e7c0':'#4a2a3c'}" stroke="#1a0c14" stroke-width="3"/><path d="M-10-4a12 12 0 0 1 10-8" stroke="${hit?'#fff':'#7a4a62'}" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="-5" cy="2" r="2.8" fill="${C.red}"/><circle cx="5" cy="2" r="2.8" fill="${C.red}"/></g>`;
+const pillar=(x,y)=>`<ellipse cx="${x+12}" cy="${y+14}" rx="32" ry="26" fill="#000" opacity=".4"/><circle cx="${x}" cy="${y}" r="28" fill="#4d3849" stroke="#1a0c14" stroke-width="3"/><path d="M${x-20} ${y-8}a22 22 0 0 1 20-18" stroke="#8a6a7e" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="16" fill="none" stroke="#2a1a28" stroke-width="2"/>`;
+const flame=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-9 0c0-14 8-16 6-30 12 10 15 20 11 30z" fill="${C.red}"/><path d="M-4 0c0-8 4-9 3-16 6 6 8 11 5 16z" fill="${C.gold}"/></g>`;
+const star4=(x,y,r)=>`<polygon points="${pts(x,y,r,r*.35,4)}" fill="#fff3c4" stroke="${C.gold}" stroke-width="1.5"/>`;
+const reader=(x,y)=>`<g transform="translate(${x} ${y})"><ellipse cx="8" cy="22" rx="28" ry="11" fill="#000" opacity=".4"/><path d="M-26 10C-24-16 24-16 26 10 16 28-16 28-26 10z" fill="${C.blue}" stroke="#0f1a40" stroke-width="3"/><path d="M-18 4C-16-10 0-14 8-12" stroke="#8fa8f5" stroke-width="3" fill="none" stroke-linecap="round"/><circle cy="-4" r="14" fill="#25367c" stroke="#0f1a40" stroke-width="3"/><path d="M-8-10a11 11 0 0 1 11-4" stroke="#8fa8f5" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="-28" cy="-10" r="22" fill="${C.gold}" opacity=".2"/>${card({x:-28,y:-10,w:18,h:28,rot:-20,sym:'star'})}</g>`;
+const trail=(d,sx,sy)=>`<path d="${d}" fill="none" stroke="${C.gold}" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>${star4(sx,sy,9)}`;
+const hud=[['star',17,'Past · Q','swords'],['tower',16,'Present · W','wands'],['death',13,'Future · E','cups']].map(([s,n,l,g],i)=>{const x=256+i*84;return card({x,y:450,w:52,h:80,sym:s})+gem(x+24,482,9,g)+TM(x,510,13,l)}).join('');
+
+document.getElementById('hero').innerHTML=`<svg viewBox="0 0 640 520" role="img" aria-label="Top-down mock-up: a hooded hero fights shadow creatures in a stone arena. A lightning strike leaves burning ground, homing stars fly at enemies, and three tarot cards sit in the skill bar.">
+<defs><pattern id="tl" width="64" height="64" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="#2a1a2d"/><path d="M64 0H0V64" fill="none" stroke="#170d19" stroke-width="3"/><path d="M4 4h56" stroke="#3a2840" stroke-width="2"/></pattern>
+<radialGradient id="lt" cx=".3" cy=".3" r=".85"><stop offset="0" stop-color="#8c5a6e" stop-opacity=".4"/><stop offset="1" stop-color="#0e0710" stop-opacity=".8"/></radialGradient>
+<radialGradient id="fire"><stop offset="0" stop-color="${C.gold}" stop-opacity=".85"/><stop offset="1" stop-color="${C.red}" stop-opacity="0"/></radialGradient></defs>
+<rect width="640" height="400" fill="url(#tl)"/><rect width="640" height="400" fill="url(#lt)"/>
+<circle cx="320" cy="215" r="176" fill="none" stroke="${C.gold}" stroke-opacity=".28" stroke-width="2"/><circle cx="320" cy="215" r="164" fill="none" stroke="${C.gold}" stroke-opacity=".32" stroke-width="7" stroke-dasharray="2 16"/>
+${pillar(44,44)}${pillar(44,362)}${pillar(596,362)}
+<ellipse cx="445" cy="202" rx="86" ry="46" fill="url(#fire)"/>
+${flame(392,216,1)}${flame(486,238,.9)}${flame(424,236,.8)}${flame(508,196,.8)}${flame(456,228,1.1)}${flame(398,186,.7)}
+${husk(380,100)}${husk(452,142,true)}${husk(418,178,true)}${husk(476,214,true)}${husk(540,292)}${husk(196,160)}${husk(150,215)}${husk(118,292)}${husk(340,146)}
+<polygon points="472,0 450,70 466,72 436,140 452,142 440,190 424,132 410,130 438,62 422,60 448,0" fill="#fff3c4" stroke="${C.gold}" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="440" cy="190" r="20" fill="none" stroke="#fff3c4" stroke-width="4" opacity=".9"/><circle cx="440" cy="190" r="42" fill="none" stroke="${C.gold}" stroke-width="2" opacity=".55"/>
+${trail('M242 306Q196 298 170 234',170,234)}${trail('M240 318Q186 330 140 298',140,298)}${trail('M252 296Q248 222 210 176',210,176)}
+${reader(262,320)}
+${T(20,120,17,'The Star:','font-weight="700"')}${T(20,140,16,'homing stars')}
+${T(486,36,17,'The Tower + Wands:','font-weight="700"')}${T(486,56,16,'lightning, then fire')}
+${T(300,356,16,'You, the Reader','font-weight="700"')}
+<rect y="400" width="640" height="120" fill="#140b16"/><path d="M0 400.5H640" stroke="${C.gold}" stroke-opacity=".5"/>
+${T(24,428,14,'Health','fill-opacity=".8"')}<rect x="24" y="436" width="160" height="12" rx="6" fill="#3a2740"/><rect x="24" y="436" width="112" height="12" rx="6" fill="${C.red}"/>
+${T(24,480,16,'Your spread')}${T(24,500,16,'is your build')}
+${hud}
+<rect x="314" y="412" width="52" height="46" rx="4" fill="#000" opacity=".55"/>${TM(340,441,15,'1.2s','font-weight="700"')}
+${T(616,432,16,'Room 4 of 10','text-anchor="end" font-weight="700"')}${T(616,454,14,'Next: pick 1 of 3','text-anchor="end" fill-opacity=".8"')}
+</svg>`;
+
+/* four questions */
+const Q=[
+ card({x:70,y:64,w:44,h:70,sym:'star'})+card({x:120,y:64,w:44,h:70,sym:'tower'})+card({x:170,y:64,w:44,h:70,sym:'death'})+['Q','W','E'].map((k,i)=>`<rect x="${59+i*50}" y="108" width="22" height="22" rx="4" fill="${C.gold}"/><text x="${70+i*50}" y="124" text-anchor="middle" font-size="14" font-weight="700" fill="${K}">${k}</text>`).join(''),
+ `<rect x="16" y="40" width="70" height="70" rx="6" fill="#3a2840" stroke="${C.gold}" stroke-opacity=".5" stroke-width="2"/><path d="M34 76l10 10 20-22" fill="none" stroke="${C.gold}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${TM(51,132,14,'room clear')}<path d="M94 75H124" stroke="${C.gold}" stroke-width="3" marker-end="url(#ah)"/>`+card({x:152,y:82,w:38,h:60,back:true,rot:-12})+card({x:212,y:82,w:38,h:60,back:true,rot:12})+card({x:182,y:68,w:40,h:64,sym:'moon',edge:C.gold})+TM(182,132,14,'pick 1 of 3'),
+ card({x:78,y:75,w:60,h:96,sym:'tower',n:16,name:'The Tower'})+`<path d="M154 50H114M154 104H114" stroke="${C.gold}" stroke-width="2.5" stroke-dasharray="4 4" marker-end="url(#ah)"/>`+gem(168,50,15,'wands')+gem(168,104,15,'cups')+T(190,55,14,'fire')+T(190,109,14,'heal'),
+ card({x:46,y:70,w:40,h:64,back:true,rot:-10,dim:true})+card({x:66,y:72,w:40,h:64,back:true,dim:true})+card({x:86,y:74,w:40,h:64,back:true,rot:10,dim:true})+TM(66,132,14,'lost')+`<path d="M118 72H142" stroke="${C.gold}" stroke-width="3" marker-end="url(#ah)" opacity=".6"/>`+card({x:178,y:68,w:44,h:70,sym:'star',edge:C.gold})+TM(178,132,14,'keep one?')
+];
+Q.forEach((s,i)=>{document.getElementById('q'+(i+1)).innerHTML=`<svg viewBox="0 0 240 150" aria-hidden="true">${s}</svg>`});
+
+/* five variations */
+const NM={star:[17,'The Star'],tower:[16,'The Tower'],death:[13,'Death'],moon:[18,'The Moon'],chariot:[7,'The Chariot'],hanged:[12,'Hanged Man']};
+const full=(o)=>card(Object.assign({n:NM[o.sym][0],name:NM[o.sym][1]},o));
+const fool=(x,y)=>`<g transform="translate(${x} ${y})"><ellipse cx="5" cy="16" rx="20" ry="8" fill="#000" opacity=".4"/><path d="M-18 8C-16-10 16-10 18 8 10 20-10 20-18 8z" fill="${C.blue}" stroke="#0f1a40" stroke-width="3"/><circle cy="-3" r="10" fill="#25367c" stroke="#0f1a40" stroke-width="3"/></g>`;
+const V=[
+ [['star','Past',['swords',null]],['tower','Present',['wands','cups']],['death','Future',[null,null]]].map(([s,l,g],i)=>{const x=80+i*120;return full({x,y:98,w:76,h:122,sym:s})+gem(x-16,186,11,g[0])+gem(x+16,186,11,g[1])+TM(x,224,17,l,'font-weight="700"')}).join(''),
+ `<rect y="92" width="400" height="148" fill="#2a1a2d"/><rect y="66" width="400" height="30" fill="#3f2b45"/>`+[[80,'moon','darkness'],[200,'tower','falling stones'],[320,'star','star rain']].map(([x,s,h])=>`<path d="M${x-22} 96V84a22 22 0 0 1 44 0V96z" fill="#0e0810"/>`+card({x,y:36,w:40,h:60,sym:s})).join('')+`<g fill="none" stroke="${C.gold}" stroke-width="2.5" stroke-dasharray="3 7" stroke-linecap="round"><path d="M200 182Q110 160 80 102"/><path d="M200 182V102"/><path d="M200 182Q290 160 320 102"/></g>`+[[80,'darkness'],[200,'falling stones'],[320,'star rain']].map(([x,h])=>TM(x,128,15,h,halo)).join('')+fool(200,196)+TM(200,232,15,'pick a door',halo),
+ full({x:120,y:106,w:84,h:134,sym:'star',edge:C.gold})+full({x:280,y:106,w:84,h:134,sym:'star',rev:true,edge:C.red})+`<path d="M166 40Q200 12 234 40" fill="none" stroke="${C.gold}" stroke-width="3" marker-end="url(#ah)"/><path d="M234 172Q200 200 166 172" fill="none" stroke="${C.gold}" stroke-width="3" marker-end="url(#ah)"/>`+TM(120,226,16,'Upright: guard','font-weight="700"')+TM(280,226,16,'Reversed: barrage','font-weight="700"'),
+ card({x:54,y:104,w:62,h:100,back:true})+card({x:58,y:100,w:62,h:100,back:true})+card({x:62,y:96,w:62,h:100,back:true})+[['chariot','Past','skill'],['moon','Present','world rule'],['tower','Future','boss']].map(([s,a,b],i)=>{const x=170+i*90;return full({x,y:96,w:70,h:112,sym:s,rot:(i-1)*5})+TM(x,182,14,a,'fill-opacity=".75"')+TM(x,202,16,b,'font-weight="700"')}).join(''),
+ TM(50,34,16,'Deck','font-weight="700"')+TM(200,34,16,'Hand','font-weight="700"')+TM(345,34,16,'Discard','font-weight="700"')+card({x:46,y:102,w:50,h:80,back:true})+card({x:50,y:98,w:50,h:80,back:true})+['star','chariot','moon','tower'].map((s,i)=>card({x:150+i*33,y:i%3?100:106,w:50,h:80,sym:s,rot:-12+i*8})).join('')+card({x:345,y:100,w:50,h:80,back:true,rot:8,dim:true})+card({x:340,y:104,w:50,h:80,back:true,rot:-6,dim:true})+`<path d="M80 80Q100 60 114 76" fill="none" stroke="${C.gold}" stroke-width="3" marker-end="url(#ah)"/><path d="M286 76Q302 60 316 78" fill="none" stroke="${C.gold}" stroke-width="3" marker-end="url(#ah)"/><path d="M345 156Q200 232 52 156" fill="none" stroke="${C.gold}" stroke-width="2.5" stroke-dasharray="6 6" marker-end="url(#ah)"/>`+TM(200,220,15,'reshuffle',halo)
+];
+V.forEach((s,i)=>{document.getElementById('v'+(i+1)).innerHTML=`<svg viewBox="0 0 400 240" aria-hidden="true">${s}</svg>`});
+
+/* combination table */
+const SU=[['wands','Wands','fire'],['cups','Cups','healing'],['swords','Swords','precision'],['pentacles','Pentacles','defence and gold']];
+const M=[
+ [16,'The Tower','Lightning strikes after a short delay, big area',['leaves burning ground','heals you for each enemy hit','splits into three strikes','stunned enemies drop coins']],
+ [13,'Death','Dash through enemies, executing any under 20% health',['leaves a trail of fire','each execute heals you','dash twice in a row','shielded while dashing']],
+ [17,'The Star','Five homing stars',['stars explode on hit','missed stars return as healing','stars pierce through','stars orbit you as a shield']],
+ [18,'The Moon','Drop a decoy and turn invisible for 2 seconds',['the decoy explodes','heal while invisible','first hit from hiding crits','the decoy taunts and blocks']],
+ [7,'The Chariot','Charge forward, knocking enemies back',['burning wheel tracks','knocked enemies are slowed','enemies hit start bleeding','enemies slammed into walls are stunned']],
+ [12,'The Hanged Man','Freeze time in a circle for 2 seconds',['frozen enemies ignite when time resumes','you regenerate inside the circle','damage is stored and lands at once','projectiles inside turn to coins']]
+];
+document.getElementById('ctable').innerHTML=`<thead><tr><th class="name">Major</th>${SU.map(([k,n,j])=>`<th><svg class="ic" viewBox="0 0 100 100" aria-hidden="true">${SUIT[k]}</svg>${n}<small>${j}</small></th>`).join('')}</tr></thead><tbody>${M.map(([n,nm,b,e])=>`<tr><td class="name"><span class="rn">${roman(n)}</span> ${nm}<small>${b}</small></td>${e.map(t=>`<td>${t}</td>`).join('')}</tr>`).join('')}</tbody>`;
+}
+</script>
+</body>
+</html>
