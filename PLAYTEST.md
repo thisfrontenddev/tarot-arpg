@@ -30,3 +30,17 @@ Bad
 
 Ideas
 - Card-pair combos (Tower then Star = meteor shower) would make slot choice matter more.
+
+## Milestone 3: level themes driven by the chosen card
+
+Good
+- Each theme reads at a glance: grey ruins, blue night meadow, fogged green forest, graveyard, red winding canyon, brown swamp with pools.
+- The canyon is one long snaking gorge; chargers down a corridor feel right.
+- Fog + hidden stalkers makes the forest tense.
+
+Bad
+- The player could end up hidden behind the skill cards at the bottom map edge. Fixed with a thicker wall border on every map (7 cells).
+- Fog was nearly black past the light radius; lightened it a bit so silhouettes still show.
+
+Ideas
+- Theme hazards are mostly passive. The proposal in docs/core-loop.md (per-domain trials) would give each level a goal beyond "reach the exit".

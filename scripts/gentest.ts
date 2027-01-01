@@ -1,6 +1,6 @@
 import { generateLevel, DEFAULT_GEN, GenParams } from '../src/gen/levelgen';
 const modes: Partial<GenParams>[] = [
-  {}, { fill: 0.36, cols: 110, rows: 80 }, { fill: 0.5 }, { mode: 'canyon', cols: 170, rows: 56 }, { mode: 'arena', cols: 72, rows: 72, arenaRadius: 28 },
+  {}, { fill: 0.36, cols: 110, rows: 80 }, { fill: 0.5 }, { mode: 'canyon', cols: 180, rows: 66 }, { mode: 'arena', cols: 80, rows: 80, arenaRadius: 27 },
 ];
 for (const m of modes) {
   const t = performance.now();

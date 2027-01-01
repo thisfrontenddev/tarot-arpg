@@ -263,7 +263,7 @@ export class GameScene extends Phaser.Scene {
       const grd = ctx.createRadialGradient(1300, 750, radius * 0.45, 1300, 750, radius);
       grd.addColorStop(0, 'rgba(10,16,14,0)');
       grd.addColorStop(0.6, 'rgba(10,16,14,0.75)');
-      grd.addColorStop(1, 'rgba(8,12,11,0.96)');
+      grd.addColorStop(1, 'rgba(8,12,11,0.9)');
       ctx.fillStyle = grd;
       ctx.fillRect(0, 0, cv.width, cv.height);
       this.textures.addCanvas(key, cv);

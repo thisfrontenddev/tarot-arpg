@@ -32,8 +32,8 @@ export interface GenParams {
 }
 
 export const DEFAULT_GEN: GenParams = {
-  cols: 100,
-  rows: 75,
+  cols: 110,
+  rows: 85,
   cell: 20,
   mode: 'cave',
   fill: 0.47,
@@ -44,7 +44,8 @@ export const DEFAULT_GEN: GenParams = {
   arenaRadius: 26,
 };
 
-const BORDER = 2;
+/** Wall margin in cells. Thick enough that the HUD never covers the player at the map edge. */
+const BORDER = 7;
 
 export class Level {
   readonly width: number;
@@ -203,10 +204,10 @@ function tryGenerate(rng: RNG, p: GenParams): Level | null {
   } else if (p.mode === 'canyon') {
     // A snaking spine from the left edge to the right edge.
     const spine: Pt[] = [];
-    const amp = rows / 2 - 9;
+    const amp = rows / 2 - BORDER - 8;
     const freq = rng.range(2.2, 3.2) * Math.PI * 2 / cols;
     const phase = rng.range(0, Math.PI * 2);
-    for (let x = 6; x <= cols - 7; x += 0.5) {
+    for (let x = BORDER + 3; x <= cols - BORDER - 4; x += 0.5) {
       const wobble = (noise.get(x * 0.05, 7.3) - 0.5) * 10;
       spine.push({ x, y: rows / 2 + Math.sin(x * freq + phase) * amp * 0.85 + wobble });
     }
