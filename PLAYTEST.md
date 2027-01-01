@@ -44,3 +44,19 @@ Bad
 
 Ideas
 - Theme hazards are mostly passive. The proposal in docs/core-loop.md (per-domain trials) would give each level a goal beyond "reach the exit".
+
+## Milestone 4: The World and the full run loop
+
+Good
+- Full run works: pick, 3 levels themed by picks, pick before the boss, The World, results, restart.
+- The boss arena takes the palette of your last pick, so even the final fight reflects your choices.
+- Boss patterns are telegraphed (ring bullets, green blast circles, red dash lane); phase 2 at 50% summons husks and speeds up.
+
+Bad
+- Reaching the exit crashed the HUD on the same frame (level counter moved before the scene ended). Fixed.
+- A bot that never dodges dies to the boss in ~14 s. A human who dodges should be fine, but boss damage needs a real playtest.
+- Cards stop mattering in the boss fight if you picked Moon: enemies have a decoy target only for 4 s.
+
+Ideas
+- Give the boss one "tell" sound per pattern once audio is in.
+- Try 2 levels + boss for shorter jam runs (change `REGULAR_LEVELS` in `src/run.ts`).

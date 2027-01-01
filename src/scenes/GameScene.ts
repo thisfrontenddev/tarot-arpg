@@ -292,7 +292,10 @@ export class GameScene extends Phaser.Scene {
     if (this.ending) return;
     this.drawOverlay();
 
-    if (this.exitPos && dist(this.player, this.exitPos) < 40) this.completeLevel();
+    if (this.exitPos && dist(this.player, this.exitPos) < 40) {
+      this.completeLevel();
+      return;
+    }
     if (!this.isBoss && !this.cleared && this.enemies.length === 0) {
       this.cleared = true;
       const heal = Math.round(this.player.maxHp * 0.4);

@@ -126,10 +126,10 @@ export class Hud {
     this.hpText.setText(`${Math.ceil(p.hp)} / ${p.maxHp}${run.god ? '  (god)' : ''}`);
 
     // Level + foes.
-    const themeCard = CARD_BY_ID[run.levelThemes[run.level - 1]];
-    if (run.level >= BOSS_LEVEL) this.levelText.setText(`Final · The World  ·  arena of ${themeCard.theme.name}`);
+    const themeCard = CARD_BY_ID[s.themeCard];
+    if (s.isBoss) this.levelText.setText(`Final · The World  ·  arena of ${themeCard.theme.name}`);
     else this.levelText.setText(`Level ${run.level} of ${REGULAR_LEVELS}  ·  ${themeCard.theme.name}  (${themeCard.name})`);
-    if (run.level < BOSS_LEVEL) {
+    if (!s.isBoss) {
       const left = s.enemies.filter((e) => !e.dead).length;
       this.foesText.setText(s.cleared ? 'Cleared · healed' : `Foes left: ${left}\nclear all to heal`);
     } else this.foesText.setText('');
