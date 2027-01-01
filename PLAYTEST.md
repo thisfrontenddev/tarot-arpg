@@ -16,3 +16,17 @@ Bad
 
 Ideas
 - Enemy HP bars only appear once damaged; try showing them on hover or for elites only.
+
+## Milestone 2: 6 cards, 3 slots, pick 1 of 3
+
+Good
+- All six skills fire and hit: Tower strike, homing stars, decoy + invisibility, Death's execute dash, Chariot knockback, time-stop circle.
+- Card choice panel shows skill and next level together, so the pick reads as "where do I go next".
+- Replace prompt appears when the spread is full, with a way back.
+
+Bad
+- Debug "grant card" was adding to the cards-taken list; fixed so the results screen only shows real picks.
+- Skill name popups stack when casting all three at once.
+
+Ideas
+- Card-pair combos (Tower then Star = meteor shower) would make slot choice matter more.

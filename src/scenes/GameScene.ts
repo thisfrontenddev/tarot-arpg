@@ -1065,8 +1065,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   debugGrant(slot: number, id: CardId): void {
+    // Debug grants fill a slot but are not "taken" picks, so the results screen stays honest.
     run.slots[slot] = id;
-    if (!run.taken.includes(id)) run.taken.push(id);
     this.cds[slot] = 0;
     this.hud.refreshSlots();
   }
