@@ -36,3 +36,15 @@ html, body { margin: 0; height: 100%; background: #07060a; overflow: hidden; col
 .hud-overlay p { font: 18px 'Alegreya Sans', sans-serif; color: #e8dcc8; max-width: 620px; margin: 6px auto; line-height: 1.5; }
 .hud-overlay .go { display: inline-block; margin-top: 26px; padding: 12px 30px; border: 2px solid #f2b134; border-radius: 6px; font: 700 18px 'Cinzel', serif; color: #f2b134; cursor: pointer; background: rgba(242, 177, 52, 0.08); }
 .hud-overlay .go:hover { background: #f2b134; color: #1a1220; }
+.hud-boss { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); width: 520px; text-align: center; }
+.hud-boss[hidden] { display: none; }
+.hud-boss-name { font: 700 18px 'Cinzel', serif; color: #d8ffe0; text-shadow: 0 0 12px rgba(127, 220, 138, 0.7), 0 2px 4px #000; margin-bottom: 4px; }
+.hud-boss-track { height: 10px; border: 2px solid #f2b134; background: rgba(10, 6, 14, 0.8); border-radius: 3px; overflow: hidden; }
+.hud-boss-fill { height: 100%; background: linear-gradient(#9fffb0, #3f8a4c); transition: width 0.15s; }
+.hud-boss.p2 .hud-boss-fill { background: linear-gradient(#ffb09a, #c0402a); }
+.hud-boss.p2 .hud-boss-name { color: #ffd8c8; text-shadow: 0 0 12px rgba(255, 120, 90, 0.8), 0 2px 4px #000; }
+.hud-reading { display: flex; gap: 46px; justify-content: center; margin: 18px 0 8px; }
+.hud-reading figure { margin: 0; width: 200px; }
+.hud-reading canvas { width: 96px; height: 160px; image-rendering: pixelated; filter: drop-shadow(0 8px 12px rgba(0,0,0,0.7)); }
+.hud-reading figcaption { font: 700 15px 'Cinzel', serif; color: #b89ad0; margin: 8px 0 4px; }
+.hud-reading figure p { font: italic 16px/1.4 'Alegreya Sans', sans-serif; color: #efe0f4; margin: 0; }

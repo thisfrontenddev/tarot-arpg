@@ -8,17 +8,22 @@ import { Input } from '../input';
 import { Effects, hdr, Orb, Ring } from '../render/effects';
 import { FX } from '../render/pixel';
 import { Sprite3D } from '../render/sprite';
-import { Stage } from '../render/stage';
-import { CardView, Hud } from '../ui/hud';
+import { KEEP_LOOK, Stage, WORLD_LOOK } from '../render/stage';
+import { WorldBoss } from '../render/worldBoss';
+import { cardCanvas, CardView, Hud } from '../ui/hud';
 
 const PX = 1 / 16;
 const W = (v: number) => v * PX;
 
-type Kind = 'husk' | 'caster' | 'stalker';
+type Kind = 'husk' | 'caster' | 'stalker' | 'boss';
+
+/** Floors of the keep before The World. */
+export const BOSS_FLOOR = 4;
 const STATS: Record<Kind, { hp: number; speed: number; r: number; base: string; blob: number }> = {
   husk: { hp: 34, speed: 34, r: 5, base: 'skelet', blob: 0.8 },
   caster: { hp: 24, speed: 28, r: 5, base: 'orc_shaman', blob: 0.8 },
   stalker: { hp: 26, speed: 60, r: 5, base: 'imp', blob: 0.7 },
+  boss: { hp: 1000, speed: 26, r: 20, base: 'skelet', blob: 0.01 },
 };
 
 interface Enemy {
@@ -59,6 +64,29 @@ interface Bullet {
   spin: number;
   hit?: Set<Enemy>;
 }
+
+type BossMode = 'rest' | 'orbit' | 'continents' | 'axis' | 'turn';
+interface BossState {
+  phase: 1 | 2;
+  mode: BossMode;
+  t: number;
+  step: number;
+  count: number;
+  angle: number;
+  spin: number;
+  cycle: number;
+  trailT: number;
+  contactCd: number;
+  dirX: number;
+  dirY: number;
+  windTotal: number;
+}
+const PATTERN_NAMES: Record<BossMode, string> = { rest: '', turn: 'The World turns', orbit: 'Orbit', continents: 'Continents', axis: 'Axis' };
+const READINGS: [string, string, string][] = [
+  ['Your past was struck down in a single night, and you never built on those ruins.', 'Now, everything you lean on is cracking.', 'What falls next will set you free.'],
+  ['Long ago, you followed a light no one else could see.', 'Today you are healing, slowly, under an open sky.', 'Hope will find you, and it will not ask permission.'],
+  ['Something in you ended a long time ago.', 'You are shedding a life you have outgrown.', 'An ending waits, and behind it, a door.'],
+];
 
 interface Pending {
   t: number;
@@ -109,7 +137,15 @@ export class Game {
   rings: Ring[] = [];
   hitStop = 0;
   time = 0;
-  state: 'title' | 'play' | 'dead' | 'clear' = 'title';
+  state: 'title' | 'play' | 'dead' | 'clear' | 'ending' | 'won' = 'title';
+  isBoss = false;
+  boss: Enemy | null = null;
+  private bossVis: WorldBoss | null = null;
+  private bs: BossState | null = null;
+  private lane: THREE.Mesh | null = null;
+  private runTime = 0;
+  private endingTimers: Pending[] = [];
+  private kills = 0;
   paused = false;
   private flow: Int32Array = new Int32Array(0);
   private flowT = 0;
@@ -183,7 +219,7 @@ export class Game {
       <div>
         <h1>The Spread</h1>
         <h2>HD-2D prototype · The Falling Keep</h2>
-        <p>The Tower is drawn. The keep is coming down behind you.<br/>Reach the stairs before the floor gives way.</p>
+        <p>The Tower is drawn. The keep is coming down behind you.<br/>Reach the stairs before the floor gives way. Three floors down, The World is waiting.</p>
         <p style="opacity:.7">WASD move · click attack · SPACE dodge · Q Lightning · E Homing Stars · R Reaping Dash</p>
         <div class="go">Enter the keep</div>
       </div>`);
@@ -194,9 +230,19 @@ export class Game {
       this.state = 'play';
       this.hud.hideOverlay();
       this.hud.announce('The Falling Keep', 'XVI · The Tower');
-    } else if (this.state === 'dead') {
+    } else if (this.state === 'dead' || this.state === 'won') {
+      const won = this.state === 'won';
       this.hp = this.maxHp;
       this.depth = 1;
+      this.runTime = 0;
+      this.kills = 0;
+      if (won) {
+        this.newLevel(Math.floor(Math.random() * 1e9));
+        this.state = 'play';
+        this.hud.hideOverlay();
+        this.hud.announce('The Falling Keep', 'A new reading begins');
+        return;
+      }
       this.newLevel(Math.floor(Math.random() * 1e9));
       this.state = 'play';
       this.hud.hideOverlay();
@@ -207,15 +253,19 @@ export class Game {
       this.newLevel(Math.floor(Math.random() * 1e9));
       this.state = 'play';
       this.hud.hideOverlay();
-      this.hud.announce(`The Falling Keep`, `Floor ${this.depth}`);
+      if (this.isBoss) this.hud.announce('The World', 'XXI · reversed. The last card.');
+      else this.hud.announce(`The Falling Keep`, `Floor ${this.depth}`);
     }
   }
 
   newLevel(seed: number): void {
     this.seed = seed;
     this.rng = new RNG(seed);
-    this.d = generateDungeon(seed, { ...DEFAULT_GEN, cols: 70, rows: 54 });
-    this.stage.build(this.d, seed);
+    this.isBoss = this.depth >= BOSS_FLOOR;
+    this.d = this.isBoss
+      ? generateDungeon(seed, { ...DEFAULT_GEN, mode: 'arena', cols: 56, rows: 50, arenaRadius: 17 })
+      : generateDungeon(seed, { ...DEFAULT_GEN, cols: 70, rows: 54 });
+    this.stage.build(this.d, seed, this.isBoss ? WORLD_LOOK : KEEP_LOOK);
     this.px = this.d.start.x;
     this.py = this.d.start.y;
     this.inv = 0;
@@ -233,15 +283,30 @@ export class Game {
     for (const b of this.bullets) b.orb.destroy();
     this.bullets = [];
     this.pending = [];
-    for (const r of this.rings) this.fx.endRing(r);
+    this.endingTimers = [];
+    for (const r of this.rings) if (!r.done) this.fx.endRing(r);
     this.rings = [];
     this.stage.snap(W(this.px), W(this.py));
     this.flow = new Int32Array(this.d.cols * this.d.rows);
-    this.spawnEnemies();
+    this.bossVis?.destroy();
+    this.bossVis = null;
+    this.boss = null;
+    this.bs = null;
+    this.lane?.removeFromParent();
+    this.lane = null;
     this.setupTrial();
-    this.buildExit();
+    if (this.isBoss) {
+      this.exitGroup.removeFromParent();
+      this.spawnBoss();
+      this.hud.setDomain('The World, reversed', 'XXI · the last card');
+      this.hud.setObjective('Right the World');
+    } else {
+      this.spawnEnemies();
+      this.buildExit();
+      this.hud.setDomain('The Falling Keep', `XVI · The Tower · floor ${this.depth}`);
+      this.hud.setBoss(null);
+    }
     this.hud.clearFloaters();
-    this.hud.setDomain('The Falling Keep', `XVI · The Tower · floor ${this.depth}`);
     this.hud.setHp(this.hp, this.maxHp);
   }
 
@@ -266,6 +331,7 @@ export class Game {
 
   spawnEnemy(kind: Kind, x: number, y: number): Enemy {
     const st = STATS[kind];
+    const hpMul = kind === 'boss' ? 1 : 1 + (this.depth - 1) * 0.15;
     const sprite = new Sprite3D(this.stage.scene, `${st.base}_idle_anim_f0`, { blob: st.blob, emissive: 0.06 });
     sprite.play(`${st.base}_idle_anim`, 6);
     const bar = new THREE.Group();
@@ -283,8 +349,8 @@ export class Game {
       x,
       y,
       r: st.r,
-      hp: st.hp * (1 + (this.depth - 1) * 0.15),
-      maxHp: st.hp * (1 + (this.depth - 1) * 0.15),
+      hp: st.hp * hpMul,
+      maxHp: st.hp * hpMul,
       speed: st.speed,
       sprite,
       state: 'idle',
@@ -366,6 +432,7 @@ export class Game {
   }
 
   private updateTrial(dt: number): void {
+    if (this.isBoss) return;
     const d = this.d;
     this.trialT += dt;
     const delay = 5;
@@ -458,12 +525,28 @@ export class Game {
 
   frame(dt: number): void {
     if (this.state === 'play') this.step(dt);
+    else if (this.state === 'ending') this.tickEnding(dt);
     this.render(dt);
+  }
+
+  private tickEnding(dt: number): void {
+    this.time += dt;
+    for (const e of this.enemies) if (e.state === 'dead' && e.kind !== 'boss') e.t -= dt;
+    const list = this.endingTimers;
+    this.endingTimers = [];
+    for (const p of list) {
+      p.t -= dt;
+      if (p.t <= 0) p.fn();
+      else this.endingTimers.push(p);
+    }
   }
 
   /** Fixed-step simulation for tests: n frames at 60 fps, then one render. */
   sim(n: number): void {
-    for (let i = 0; i < n; i++) if (this.state === 'play') this.step(1 / 60);
+    for (let i = 0; i < n; i++) {
+      if (this.state === 'play') this.step(1 / 60);
+      else if (this.state === 'ending') this.tickEnding(1 / 60);
+    }
     this.render(1 / 60);
   }
 
@@ -498,7 +581,8 @@ export class Game {
     });
     for (let i = 0; i < 3; i++) this.cds[i] = Math.max(0, this.cds[i] - dt);
     // Reached the stairs?
-    if (Math.hypot(this.px - this.d.exit.x, this.py - this.d.exit.y) < 12 && this.falling <= 0) this.levelClear();
+    this.runTime += dt;
+    if (!this.isBoss && Math.hypot(this.px - this.d.exit.x, this.py - this.d.exit.y) < 12 && this.falling <= 0) this.levelClear();
     this.input.endFrame();
   }
 
@@ -517,7 +601,7 @@ export class Game {
       }
     }
     for (const c of this.exitGroup.children) if (c.userData.spin) c.rotation.y += dt * 0.8;
-    this.exitLight.intensity = 12 + Math.sin(this.time * 3) * 3;
+    if (this.exitLight) this.exitLight.intensity = 12 + Math.sin(this.time * 3) * 3;
 
     // Sprites.
     const p = this.player;
@@ -536,11 +620,21 @@ export class Game {
     this.stage.groundAt(this.input.mouseX, this.input.mouseY, this.aim);
     const ahead = new THREE.Vector3(this.aim.x - W(this.px), 0, this.aim.z - W(this.py));
     if (ahead.length() > 6) ahead.setLength(6);
-    this.stage.update(dt, W(this.px), W(this.py), ahead);
+    // In the boss fight, frame both the Fool and The World.
+    let fx = W(this.px);
+    let fz = W(this.py);
+    if (this.boss && this.boss.state !== 'dead') {
+      fx += (W(this.boss.x) - fx) * 0.3;
+      fz += (W(this.boss.y) - fz) * 0.3 - 0.8;
+      ahead.multiplyScalar(0.4);
+    }
+    this.stage.update(dt, fx, fz, ahead, W(this.px), W(this.py));
     this.hud.setHp(this.hp, this.maxHp);
     this.hud.setCooldowns(this.cds, CARDS.map((c) => c.cd), this.dodgeCd <= 0);
     const ex = this.project(W(this.d.exit.x), 0.5, W(this.d.exit.y));
-    this.hud.setArrow(this.state === 'play' ? ex[0] : null, ex[1]);
+    this.hud.setArrow(this.state === 'play' && !this.isBoss ? ex[0] : null, ex[1]);
+    if (this.boss && this.bs && this.boss.state !== 'dead') this.hud.setBoss('The World, reversed', this.boss.hp / this.boss.maxHp, this.bs.phase === 2);
+    else if (this.state !== 'ending') this.hud.setBoss(null);
     this.hud.update(dt, (x, y, z) => this.project(x, y, z));
   }
 
@@ -604,7 +698,7 @@ export class Game {
         if (e.state === 'dead' || e.state === 'falling' || this.reapHit.has(e)) continue;
         if (Math.hypot(e.x - this.px, e.y - this.py) < e.r + 10) {
           this.reapHit.add(e);
-          if (e.hp / e.maxHp < 0.3) this.damage(e, 9999, this.dashX, this.dashY, true);
+          if (e.kind !== 'boss' && e.hp / e.maxHp < 0.3) this.damage(e, 9999, this.dashX, this.dashY, true);
           else this.damage(e, 22, this.dashX, this.dashY);
         }
       }
@@ -800,10 +894,14 @@ export class Game {
 
   private damage(e: Enemy, dmg: number, nx: number, ny: number, big = false): void {
     if (e.state === 'dead' || e.state === 'falling') return;
+    if (e.kind === 'boss' && this.bs?.mode === 'turn') {
+      this.hud.floater(W(e.x), 3, W(e.y), 'immune', '#9fffb0');
+      return;
+    }
     e.hp -= dmg;
     e.flash = 0.12;
     e.aggro = true;
-    const kb = big ? 180 : 110;
+    const kb = e.kind === 'boss' ? 0 : big ? 180 : 110;
     e.kx += nx * kb;
     e.ky += ny * kb;
     const wx = W(e.x);
@@ -815,6 +913,11 @@ export class Game {
   }
 
   private kill(e: Enemy): void {
+    this.kills++;
+    if (e.kind === 'boss') {
+      this.bossDefeated(e);
+      return;
+    }
     e.state = 'dead';
     e.t = 0.6;
     e.bar.visible = false;
@@ -868,7 +971,7 @@ export class Game {
         <h1>The keep falls behind you</h1>
         <h2>Floor ${this.depth} escaped</h2>
         <p>${alive === 0 ? 'Nothing followed you down.' : `${alive} of them went down with the stones.`}</p>
-        <div class="go">Go deeper</div>
+        ${this.depth + 1 >= BOSS_FLOOR ? '<p>The last stairs lead down into a green light. Something vast is turning there.</p><div class="go">Face The World</div>' : '<div class="go">Go deeper</div>'}
       </div>`);
   }
 
@@ -919,6 +1022,11 @@ export class Game {
   }
 
   private updateEnemy(e: Enemy, dt: number): void {
+    if (e.kind === 'boss') {
+      if (e.state !== 'dead') this.updateBoss(e, dt);
+      else e.t = 999;
+      return;
+    }
     if (e.state === 'dead') {
       e.t -= dt;
       return;
@@ -1019,17 +1127,26 @@ export class Game {
         const d = Math.hypot(dx, dy);
         const min = a.r + b.r;
         if (d > 0 && d < min) {
-          const push = (min - d) / 2;
           const nx = dx / d;
           const ny = dy / d;
-          [a.x, a.y] = this.move(a.x, a.y, -nx * push, -ny * push, a.r);
-          [b.x, b.y] = this.move(b.x, b.y, nx * push, ny * push, b.r);
+          const ka = a.kind === 'boss' ? 0 : b.kind === 'boss' ? 1 : 0.5;
+          const kb2 = b.kind === 'boss' ? 0 : a.kind === 'boss' ? 1 : 0.5;
+          [a.x, a.y] = this.move(a.x, a.y, -nx * (min - d) * ka, -ny * (min - d) * ka, a.r);
+          [b.x, b.y] = this.move(b.x, b.y, nx * (min - d) * kb2, ny * (min - d) * kb2, b.r);
         }
       }
     }
   }
 
   private renderEnemy(e: Enemy, dt: number): void {
+    if (e.kind === 'boss') {
+      e.flash = Math.max(0, e.flash - dt);
+      const b = this.bs!;
+      const wind = b.mode === 'axis' && b.step === 0 && b.windTotal > 0 ? 1 - Math.max(0, b.t) / b.windTotal : b.mode === 'turn' ? 1 : 0;
+      this.bossVis?.setPos(W(e.x), W(e.y));
+      this.bossVis?.update(dt, wind, b.phase === 2, e.flash, b.mode === 'turn');
+      return;
+    }
     const s = e.sprite;
     const base = STATS[e.kind].base;
     s.setPos(e.x, e.y);
@@ -1129,10 +1246,299 @@ export class Game {
     }
   }
 
+  // ---------------------------------------------------------------- The World
+
+  private spawnBoss(): void {
+    const d = this.d;
+    const e = this.spawnEnemy('boss', d.exit.x, d.exit.y - 30);
+    e.sprite.visible = false;
+    e.aggro = true;
+    e.state = 'chase';
+    this.boss = e;
+    this.bossVis = new WorldBoss(this.stage.scene);
+    this.bs = { phase: 1, mode: 'rest', t: 3.0, step: 0, count: 0, angle: 0, spin: 1, cycle: 0, trailT: 0, contactCd: 0, dirX: 0, dirY: 1, windTotal: 0 };
+    const lane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0),
+      new THREE.MeshBasicMaterial({ map: FX.strip, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: hdr(0xff6a50, 1.6) }),
+    );
+    lane.position.y = 0.035;
+    lane.visible = false;
+    lane.renderOrder = 2;
+    this.stage.scene.add(lane);
+    this.lane = lane;
+  }
+
+  private enemyBullet(x: number, y: number, a: number, speed: number, life: number, color = 0x9fffb0): void {
+    const orb = new Orb(this.stage.scene, FX.orb, color, 0.34, 1.0);
+    this.bullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 3.5, dmg: 1, life, owner: 'enemy', orb, spin: 0 });
+  }
+
+  /** Floor warning that bursts after `delay` seconds. */
+  private telegraph(x: number, y: number, r: number, delay: number, color: number, fn: () => void): void {
+    const ring = this.fx.ring(W(x), W(y), W(r), color, 0.4);
+    this.rings.push(ring);
+    let t = 0;
+    const tick = () => {
+      if (ring.done) return;
+      t += 1 / 60;
+      const k = Math.min(1, t / delay);
+      ring.mat.opacity = 0.25 + 0.6 * k + 0.15 * Math.sin(t * 30);
+      ring.mesh.scale.set(W(r) * 2 * (0.6 + 0.4 * k), 1, W(r) * 2 * (0.6 + 0.4 * k));
+      if (t < delay) this.pending.push({ t: 1 / 60, fn: tick });
+    };
+    tick();
+    this.pending.push({
+      t: delay,
+      fn: () => {
+        this.fx.endRing(ring);
+        fn();
+      },
+    });
+  }
+
+  private summonAround(e: Enemy, n: number): void {
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + Math.random();
+      const p = this.d.nearestFloor(e.x + Math.cos(a) * 50, e.y + Math.sin(a) * 50);
+      const m = this.spawnEnemy(Math.random() < 0.7 ? 'husk' : 'stalker', p.x, p.y);
+      m.aggro = true;
+      this.fx.shock(W(p.x), W(p.y), 0.8, 0x9fffb0);
+      this.fx.burst(W(p.x), 0.3, W(p.y), 0x9fffb0, 10, 2, 2, 2);
+    }
+  }
+
+  private updateBoss(e: Enemy, dt: number): void {
+    const b = this.bs!;
+    const p2 = b.phase === 2;
+    b.t -= dt;
+    b.contactCd -= dt;
+    if (this.lane) this.lane.visible = false;
+
+    if (b.phase === 1 && e.hp <= e.maxHp / 2) {
+      b.phase = 2;
+      b.mode = 'turn';
+      b.t = 2.2;
+      this.bossPhaseTwo(e);
+      return;
+    }
+
+    const dx = this.px - e.x;
+    const dy = this.py - e.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d < e.r + 4.5 && b.contactCd <= 0 && this.falling <= 0) {
+      b.contactCd = 0.7;
+      this.hurtPlayer(2, e.x, e.y);
+    }
+
+    switch (b.mode) {
+      case 'turn':
+        if (b.t <= 0) {
+          b.mode = 'rest';
+          b.t = 0.6;
+        }
+        break;
+
+      case 'rest': {
+        const want = d > 85 ? 1 : d < 55 ? -1 : 0;
+        if (want) [e.x, e.y] = this.move(e.x, e.y, (dx / d) * e.speed * want * dt, (dy / d) * e.speed * want * dt, e.r);
+        if (b.t <= 0) this.startPattern(e);
+        break;
+      }
+
+      case 'orbit':
+        if (b.t <= 0) {
+          const n = p2 ? 20 : 14;
+          for (let k = 0; k < n; k++) this.enemyBullet(e.x, e.y, b.angle + (k * Math.PI * 2) / n, p2 ? 66 : 56, 3.2);
+          this.fx.light(W(e.x), 2, W(e.y) + 0.5, 0x9fffb0, 10, 0.25);
+          b.angle += (p2 ? 0.16 : 0.2) * b.spin;
+          b.count--;
+          b.t = p2 ? 0.32 : 0.5;
+          if (b.count <= 0) this.endPattern(p2 ? 1.0 : 1.3);
+        }
+        break;
+
+      case 'continents':
+        if (b.t <= 0 && b.count > 0) {
+          const first = b.step === 0;
+          b.step++;
+          const off = first ? 0 : 20 + Math.random() * 45;
+          const a = Math.random() * Math.PI * 2;
+          const x = this.px + Math.cos(a) * off;
+          const y = this.py + Math.sin(a) * off;
+          this.telegraph(x, y, 26, p2 ? 0.85 : 1.0, 0x5fae6a, () => {
+            this.fx.shock(W(x), W(y), W(26), 0x7fdc8a);
+            this.fx.burst(W(x), 0.2, W(y), 0x7fdc8a, 16, 3, 3, 2.5);
+            this.fx.light(W(x), 1.2, W(y), 0x7fdc8a, 14, 0.3);
+            this.stage.addShake(0.15);
+            if (Math.hypot(this.px - x, this.py - y) < 26 + 2) this.hurtPlayer(2, x, y);
+          });
+          b.count--;
+          b.t = p2 ? 0.16 : 0.28;
+          if (b.count <= 0) {
+            if (p2) this.pending.push({ t: 1.0, fn: () => { if (this.boss && this.boss.state !== 'dead') for (let k = 0; k < 14; k++) this.enemyBullet(e.x, e.y, (k * Math.PI * 2) / 14, 60, 3.2); } });
+            this.endPattern(1.6);
+          }
+        }
+        break;
+
+      case 'axis':
+        if (b.step === 0) {
+          if (b.t > 0.25) {
+            b.dirX = dx / d;
+            b.dirY = dy / d;
+          }
+          if (this.lane) {
+            this.lane.visible = true;
+            this.lane.position.set(W(e.x), 0.035, W(e.y));
+            this.lane.rotation.y = -Math.atan2(b.dirY, b.dirX);
+            this.lane.scale.set(W(300), 1, W(e.r * 2));
+            (this.lane.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.4 * Math.abs(Math.sin(this.time * 18));
+          }
+          if (b.t <= 0) {
+            b.step = 1;
+            b.t = 1.0;
+          }
+        } else {
+          const v = p2 ? 330 : 280;
+          let blocked;
+          [e.x, e.y, blocked] = this.move(e.x, e.y, b.dirX * v * dt, b.dirY * v * dt, e.r);
+          if (Math.random() < dt * 30) this.fx.burst(W(e.x), 0.1, W(e.y), 0x9fffb0, 2, 1, 1, 1.5);
+          if (p2) {
+            b.trailT -= dt;
+            if (b.trailT <= 0) {
+              b.trailT = 0.08;
+              const a = Math.atan2(b.dirY, b.dirX);
+              this.enemyBullet(e.x, e.y, a + Math.PI / 2, 38, 3, 0xffb09a);
+              this.enemyBullet(e.x, e.y, a - Math.PI / 2, 38, 3, 0xffb09a);
+            }
+          }
+          if (blocked || b.t <= 0) {
+            if (blocked) {
+              this.stage.addShake(0.5);
+              this.fx.burst(W(e.x + b.dirX * e.r), 1, W(e.y + b.dirY * e.r), 0xc8b8a0, 20, 3, 3, 1);
+            }
+            b.count--;
+            if (b.count > 0) {
+              b.step = 0;
+              b.t = b.windTotal = p2 ? 0.55 : 0.75;
+            } else this.endPattern(1.3);
+          }
+        }
+        break;
+    }
+  }
+
+  private startPattern(e: Enemy): void {
+    const b = this.bs!;
+    const p2 = b.phase === 2;
+    const order: BossMode[] = ['orbit', 'continents', 'axis'];
+    b.mode = order[b.cycle % 3];
+    b.cycle++;
+    b.step = 0;
+    if (p2 && b.cycle % 3 === 0) this.summonAround(e, 2);
+    this.hud.message(PATTERN_NAMES[b.mode], 1.4);
+    switch (b.mode) {
+      case 'orbit':
+        b.count = p2 ? 8 : 5;
+        b.t = 0.3;
+        b.spin = Math.random() < 0.5 ? 1 : -1;
+        break;
+      case 'continents':
+        b.count = p2 ? 9 : 5;
+        b.t = 0.2;
+        break;
+      case 'axis':
+        b.count = p2 ? 3 : 2;
+        b.t = b.windTotal = p2 ? 0.65 : 0.85;
+        break;
+      default:
+        break;
+    }
+  }
+
+  private endPattern(rest: number): void {
+    const b = this.bs!;
+    b.mode = 'rest';
+    b.t = rest;
+  }
+
+  private bossPhaseTwo(e: Enemy): void {
+    this.stage.post.grade.uniforms.flash.value = 0.35;
+    this.pending.push({ t: 0.1, fn: () => (this.stage.post.grade.uniforms.flash.value = 0) });
+    this.stage.addShake(0.7);
+    this.fx.shock(W(e.x), W(e.y), 4, 0xffb09a);
+    this.fx.light(W(e.x), 3, W(e.y) + 1, 0xffb09a, 40, 0.8, 18);
+    for (const b of this.bullets) if (b.owner === 'enemy') b.life = 0;
+    this.summonAround(e, 4);
+    this.hud.announce('The World turns', 'Everything is faster now.');
+  }
+
+  private bossDefeated(e: Enemy): void {
+    e.state = 'dead';
+    e.t = 999;
+    this.state = 'ending';
+    for (const b of this.bullets) b.orb.destroy();
+    this.bullets = [];
+    for (const r of this.rings) if (!r.done) this.fx.endRing(r);
+    this.rings = [];
+    this.pending = [];
+    if (this.lane) this.lane.visible = false;
+    for (const m of this.enemies) if (m !== e && m.state !== 'dead') {
+      m.state = 'dead';
+      m.t = 0.6;
+      m.bar.visible = false;
+      this.fx.burst(W(m.x), 0.5, W(m.y), 0x9fffb0, 10, 2, 2, 2);
+    }
+    this.hud.setBoss(null);
+    this.hud.setObjective('');
+    this.hud.announce('The World rights itself');
+    this.stage.post.grade.uniforms.flash.value = 0.6;
+    this.stage.addShake(0.9);
+    const wx = W(e.x);
+    const wz = W(e.y);
+    for (let k = 0; k < 4; k++) this.fx.burst(wx, 2 + k, wz, k % 2 ? 0xf2b134 : 0x7fdc8a, 30, 4, 3, 3);
+    this.fx.light(wx, 3, wz + 1, 0xfff0c0, 60, 2.5, 20);
+    this.fx.shock(wx, wz, 6, 0xf2b134);
+    let t = 0;
+    const tick = () => {
+      t += 1 / 60;
+      this.stage.post.grade.uniforms.flash.value = Math.max(0, 0.6 - t * 1.5);
+      if (this.bossVis) this.bossVis.dying = t;
+      if (Math.random() < 0.3) this.fx.burst(wx + (Math.random() - 0.5) * 3, 2 + Math.random() * 4, wz, 0xf2b134, 4, 2, 1, 3);
+      if (t < 3) this.endingTimers.push({ t: 1 / 60, fn: tick });
+      else this.showEnding();
+    };
+    tick();
+  }
+
+  private showEnding(): void {
+    this.state = 'won';
+    this.hud.clearFloaters();
+    this.bossVis?.destroy();
+    this.bossVis = null;
+    const positions = ['Past', 'Present', 'Future'];
+    const mins = Math.floor(this.runTime / 60);
+    const secs = Math.floor(this.runTime % 60);
+    this.hud.showOverlay(`
+      <div>
+        <h1>Your reading</h1>
+        <h2>The World is upright again. The Reader turns your three cards.</h2>
+        <div class="hud-reading">
+          ${CARDS.map((c, i) => `<figure data-card="${i}"><figcaption>${positions[i]} · ${c.name}</figcaption><p>${READINGS[i][i]}</p></figure>`).join('')}
+        </div>
+        <p style="opacity:.75">Escaped the keep and righted the World in ${mins}:${String(secs).padStart(2, '0')} · ${this.kills} fallen</p>
+        <div class="go">Walk again</div>
+      </div>`);
+    document.querySelectorAll<HTMLElement>('.hud-reading figure').forEach((f) => {
+      const i = Number(f.dataset.card);
+      f.prepend(cardCanvas(CARDS[i]));
+    });
+  }
+
   // ---------------------------------------------------------------- debug
 
   killAll(): void {
-    for (const e of this.enemies) if (e.state !== 'dead') this.kill(e);
+    for (const e of this.enemies) if (e.state !== 'dead' && e.kind !== 'boss') this.kill(e);
   }
 
   toExit(): void {

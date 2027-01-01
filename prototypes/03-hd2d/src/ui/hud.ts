@@ -28,7 +28,7 @@ function sheetCanvas(name: string, scale: number): HTMLCanvasElement {
   return c;
 }
 
-function cardCanvas(v: CardView): HTMLCanvasElement {
+export function cardCanvas(v: CardView): HTMLCanvasElement {
   const W = 48;
   const H = 80;
   const c = document.createElement('canvas');
@@ -105,6 +105,9 @@ export class Hud {
   private overlay: HTMLDivElement;
   private lastHp = -1;
   private arrow: HTMLDivElement;
+  private boss: HTMLDivElement;
+  private bossFill: HTMLDivElement;
+  private bossName: HTMLDivElement;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -127,6 +130,11 @@ export class Hud {
     this.arrow = el('div', 'hud-arrow', root);
     this.arrow.textContent = '➤';
     el('div', 'hud-help', root).textContent = 'WASD move · click attack · SPACE dodge · Q E R cards';
+    this.boss = el('div', 'hud-boss', root);
+    this.bossName = el('div', 'hud-boss-name', this.boss);
+    const track = el('div', 'hud-boss-track', this.boss);
+    this.bossFill = el('div', 'hud-boss-fill', track);
+    this.boss.hidden = true;
     this.overlay = el('div', 'hud-overlay', root);
     this.overlay.hidden = true;
   }
@@ -220,6 +228,17 @@ export class Hud {
     this.arrow.style.left = `${cx + Math.cos(a) * r}px`;
     this.arrow.style.top = `${cy + Math.sin(a) * r}px`;
     this.arrow.style.transform = `translate(-50%,-50%) rotate(${a}rad)`;
+  }
+
+  setBoss(name: string | null, frac = 1, phase2 = false): void {
+    if (!name) {
+      this.boss.hidden = true;
+      return;
+    }
+    this.boss.hidden = false;
+    if (this.bossName.textContent !== name) this.bossName.textContent = name;
+    this.bossFill.style.width = `${Math.max(0, frac) * 100}%`;
+    this.boss.classList.toggle('p2', phase2);
   }
 
   clearFloaters(): void {

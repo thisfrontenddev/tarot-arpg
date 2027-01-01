@@ -31,6 +31,8 @@ export const FX: {
   bolt: THREE.CanvasTexture;
   lightning: THREE.CanvasTexture;
   slash: THREE.CanvasTexture;
+  orb: THREE.CanvasTexture;
+  strip: THREE.CanvasTexture;
 } = {} as never;
 
 export function makePixelTextures(): void {
@@ -176,6 +178,28 @@ export function makePixelTextures(): void {
     stroke(3, 'rgba(200,220,255,0.9)');
     stroke(1.2, '#ffffff');
     FX.lightning = tex(c, false);
+  }
+
+  {
+    const [c, g] = canvas(8, 8);
+    g.fillStyle = '#fff';
+    g.fillRect(2, 0, 4, 8);
+    g.fillRect(0, 2, 8, 4);
+    g.fillRect(1, 1, 6, 6);
+    FX.orb = tex(c);
+  }
+
+  {
+    // Dash lane telegraph: bright edges, soft middle.
+    const [c, g] = canvas(16, 64);
+    const lg = g.createLinearGradient(0, 0, 16, 0);
+    lg.addColorStop(0, 'rgba(255,255,255,0.9)');
+    lg.addColorStop(0.15, 'rgba(255,255,255,0.25)');
+    lg.addColorStop(0.85, 'rgba(255,255,255,0.25)');
+    lg.addColorStop(1, 'rgba(255,255,255,0.9)');
+    g.fillStyle = lg;
+    g.fillRect(0, 0, 16, 64);
+    FX.strip = tex(c, false);
   }
 
   {

@@ -1,6 +1,6 @@
 # Prototype 03: HD-2D (three.js)
 
-Same core idea as 02, rebuilt in real 3D to get the HD-2D look: pixel sprites standing in a lit 3D world, with bloom, a tilt-shift depth of field and cast shadows. One playable domain: **The Falling Keep** (The Tower).
+Same core idea as 02, rebuilt in real 3D to get the HD-2D look: pixel sprites standing in a lit 3D world, with bloom, a tilt-shift depth of field and cast shadows. A full short run: three floors of **The Falling Keep** (The Tower), then **The World** boss, then your reading as the ending.
 
 ## Run it
 
@@ -11,7 +11,12 @@ npm run dev        # http://localhost:5175
 
 Controls: WASD move, mouse aim, left click attack, Space dodge, Q Lightning, E Homing Stars, R Reaping Dash.
 
-The trial: after 5 seconds the keep starts to collapse from where you entered. Tiles glow, shake, then fall. Reach the stairs (golden light) before the floor gives way. Falling costs a heart and drops you a bit ahead. Each floor collapses faster.
+The run:
+1. **Floors 1 to 3, The Falling Keep.** After 5 seconds the keep collapses from where you entered. Tiles glow, shake, then fall. Reach the stairs (golden light) before the floor gives way. Falling costs a heart and drops you a bit ahead. Each floor collapses faster, and you heal 2 hearts between floors.
+2. **The World, reversed.** A giant upside-down card in a round arena with pillars for cover. Three patterns in turn: Orbit (rings of orbs), Continents (blasts that land where you stand), Axis (it locks on, shows its lane, then dashes). At half health it turns: immune for a moment, summons, everything faster.
+3. **The ending.** The Reader turns your three cards (Past, Present, Future) and reads them. Then you can walk again.
+
+Dying at any point sends you back to floor 1.
 
 ## How the look is made
 
@@ -26,7 +31,8 @@ Where things live:
 - `src/render/stage.ts`: camera, lights, embers, shafts.
 - `src/render/post.ts`: bloom, tilt-shift and grade.
 - `src/render/sprite.ts`: pixel sprite in 3D.
-- `src/game/game.ts`: player, enemies, cards, the collapse trial.
+- `src/game/game.ts`: player, enemies, cards, the collapse trial, The World and the ending.
+- `src/render/worldBoss.ts`: the boss model (card, ring, orbiting continents).
 - `PLAYTEST.md`: what felt good or bad.
 
 Art: 0x72 DungeonTileset II (CC0), see `public/assets/0x72/CREDITS.md`.

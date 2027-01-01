@@ -30,6 +30,16 @@ export const KEEP_LOOK: Look = {
   fogDensity: 0.022,
 };
 
+export const WORLD_LOOK: Look = {
+  ambient: 0x587a70,
+  ambientIntensity: 1.4,
+  moon: 0xb8ffd8,
+  moonIntensity: 2.6,
+  torch: 0xffa860,
+  fog: 0x07100e,
+  fogDensity: 0.02,
+};
+
 interface TorchVis {
   x: number;
   y: number;
@@ -298,7 +308,7 @@ export class Stage {
     this.camera.updateMatrixWorld();
   }
 
-  update(dt: number, fx: number, fz: number, lookAhead: THREE.Vector3): void {
+  update(dt: number, fx: number, fz: number, lookAhead: THREE.Vector3, px = fx, pz = fz): void {
     this.time += dt;
     const t = this.time;
 
@@ -319,7 +329,7 @@ export class Stage {
     this.moon.position.set(this.focusTarget.x - 12, 24, this.focusTarget.z + 7);
     this.moon.target.position.copy(this.focusTarget);
 
-    this.playerLight.position.set(fx, 2.2, fz + 1.0);
+    this.playerLight.position.set(px, 2.2, pz + 1.0);
 
     // Torches: flicker, and hand the light pool to the ones nearest the focus.
     for (const tv of this.torchVis) {
@@ -373,11 +383,11 @@ export class Stage {
     }
 
     // Walls that hide the Fool get dithered away; DOF band sits on the Fool.
-    const p = new THREE.Vector3(fx, 1.0, fz).project(this.camera);
+    const p = new THREE.Vector3(px, 1.0, pz).project(this.camera);
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     const sx = (p.x * 0.5 + 0.5) * size.x;
     const sy = (p.y * 0.5 + 0.5) * size.y;
-    const depth = new THREE.Vector3(fx, 0.5, fz).applyMatrix4(this.camera.matrixWorldInverse).z * -1;
+    const depth = new THREE.Vector3(px, 0.5, pz).applyMatrix4(this.camera.matrixWorldInverse).z * -1;
     this.level.setSeeThrough(sx, sy, size.y * 0.16, depth);
     this.post.setFocus(p.y * 0.5 + 0.5 - 0.02);
     this.post.render(dt);

@@ -2,6 +2,22 @@
 
 Short log of what felt good or bad, and ideas to try. Newest first.
 
+## The World and the ending
+
+Good
+- The boss reads as the big card from the title: an upside-down World card floating in a spinning ring, lighting the arena green. Phase 2 turns the ring and bar red.
+- Orbit fills the screen with glowing orbs that bloom; Axis shows a red lane before the dash; Continents put green rings under your feet.
+- The camera frames both the Fool and the boss during the fight.
+- The ending screen reads your three cards with the same texts as 02.
+
+Bad
+- A player who never dodges dies in under 25 seconds. Same as 02; it needs a real playtest for balance.
+- The top of the boss card can sit under the boss bar.
+
+Ideas
+- Let the cards you carry change between floors, so the reading is really yours.
+- A short Reader scene before the boss, like 02.
+
 ## First build
 
 Good
