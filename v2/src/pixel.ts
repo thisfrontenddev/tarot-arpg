@@ -126,6 +126,27 @@ export function makePixelSprites(scene: Phaser.Scene): void {
   if (scene.textures.exists('glow')) scene.textures.remove('glow');
   scene.textures.addCanvas('glow', glow);
 
+  // Foreground silhouettes (drawn black, parallax layer).
+  sprite(scene, 'fg_chain', Array.from({ length: 40 }, (_, y) => (y % 4 === 0 ? '.kkk.' : y % 4 === 2 ? 'k...k' : '.k.k.')));
+  sprite(scene, 'fg_root', [
+    'kkkkkkkkkk', '.kkkkkkkk.', '..kkkkkk..', '..kk.kkk..', '.kk...kk..', '.k....kk..', 'kk.....k..', 'k......kk.',
+    '.......k..', '......kk..', '......k...', '.....kk...', '.....k....', '.....k....', '....k.....',
+  ]);
+
+  // Screen vignette.
+  const vig = document.createElement('canvas');
+  vig.width = 320;
+  vig.height = 180;
+  const vctx = vig.getContext('2d')!;
+  const vg = vctx.createRadialGradient(160, 90, 50, 160, 90, 190);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(0.7, 'rgba(0,0,0,0.35)');
+  vg.addColorStop(1, 'rgba(0,0,0,0.85)');
+  vctx.fillStyle = vg;
+  vctx.fillRect(0, 0, 320, 180);
+  if (scene.textures.exists('vignette')) scene.textures.remove('vignette');
+  scene.textures.addCanvas('vignette', vig);
+
   for (const k of ['torch', 'brazier']) {
     if (!scene.anims.exists(k)) {
       scene.anims.create({ key: k, frames: [0, 1, 2].map((i) => ({ key: `${k}_${i}` })), frameRate: 8, repeat: -1 });

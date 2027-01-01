@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { buildAssets, preloadAssets } from '../assets';
 import { makePixelSprites } from '../pixel';
+import { makeCardTextures } from '../ui/cardArt';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -15,10 +16,12 @@ export class BootScene extends Phaser.Scene {
     buildAssets(this);
     makePixelSprites(this);
     try {
-      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
+      const loads = ['8px "Pixelify Sans"', '16px Cinzel', '16px "Alegreya Sans"', 'italic 16px "Alegreya Sans"'].map((f) => document.fonts.load(f));
+      await Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 2500))]);
     } catch {
       /* fonts are optional */
     }
-    this.scene.start('Game');
+    makeCardTextures(this);
+    this.scene.start('Title');
   }
 }

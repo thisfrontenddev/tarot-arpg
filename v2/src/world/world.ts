@@ -31,9 +31,9 @@ export const DEFAULT_LOOK: WorldLook = {
   floorTint: 0xffffff,
   wallTint: 0xffffff,
   topTint: 0xffffff,
-  ambient: 0x2a2433,
+  ambient: 0x3a3346,
   torchColor: 0xff9a40,
-  torchRate: 0.16,
+  torchRate: 0.22,
   banners: ['wall_banner_red', 'wall_banner_blue'],
 };
 
@@ -49,6 +49,7 @@ interface Torch {
   y: number;
   light: Phaser.GameObjects.Light;
   base: number;
+  rad: number;
   phase: number;
 }
 
@@ -117,7 +118,7 @@ export class World {
     const { cols, rows } = this.d;
     // Distance (in cells) from any floor, so deep wall interiors are skipped.
     const near = (cx: number, cy: number) => {
-      for (let dy = -1; dy <= 3; dy++) for (let dx = -1; dx <= 1; dx++) if (this.isFloor(cx + dx, cy + dy)) return true;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -1; dx <= 1; dx++) if (this.isFloor(cx + dx, cy + dy)) return true;
       return false;
     };
     let lastTorchX = -99;
@@ -135,20 +136,14 @@ export class World {
         const wallW = this.isWall(cx - 1, cy);
         const wallE = this.isWall(cx + 1, cy);
         const wallN = this.isWall(cx, cy - 1);
-        let topFrame = 'wall_top_mid';
-        if (faceBelow) topFrame = !wallW ? 'wall_top_left' : !wallE ? 'wall_top_right' : 'wall_top_mid';
-        const top = this.img(x, topY, topFrame, depth, this.look.topTint, cy);
-        if (!faceBelow) {
-          // Plain roof: dark fill, plus edge trims where the block meets open floor.
-          top.setFrame('wall_top_mid').setTint(0x000000).setAlpha(1);
-          top.setTint(darken(this.look.topTint, 0.16));
-        }
-        imgs.push(top);
-        if (!faceBelow) {
-          if (!wallW) imgs.push(this.img(x, topY, 'wall_edge_left', depth + 0.1, this.look.topTint, cy));
-          if (!wallE) imgs.push(this.img(x, topY, 'wall_edge_right', depth + 0.1, this.look.topTint, cy));
-          if (!wallN) imgs.push(this.img(x, topY, 'wall_edge_bottom_left', depth + 0.1, this.look.topTint, cy).setCrop(0, 0, 16, 3));
-        }
+        // Roof slab, then stone rims on every exposed edge; the south edge above a face gets the pack's lip.
+        imgs.push(this.img(x, topY, 'roof', depth, this.look.topTint, cy));
+        if (faceBelow) imgs.push(this.img(x, topY, 'wall_top_mid', depth + 0.1, this.look.topTint, cy));
+        if (!wallN) imgs.push(this.img(x, topY, 'rim_n', depth + 0.1, this.look.topTint, cy));
+        if (!wallW) imgs.push(this.img(x, topY, 'rim_w', depth + 0.1, this.look.topTint, cy));
+        if (!wallE) imgs.push(this.img(x, topY, 'rim_e', depth + 0.1, this.look.topTint, cy));
+        if (!wallN && !wallW) imgs.push(this.img(x, topY, 'roof_nw', depth + 0.15, this.look.topTint, cy));
+        if (!wallN && !wallE) imgs.push(this.img(x, topY, 'roof_ne', depth + 0.15, this.look.topTint, cy));
 
         // South face: 2 brick tiles from topY+16 to groundY.
         if (faceBelow) {
@@ -156,7 +151,7 @@ export class World {
           const faceUpper = this.img(x, topY + TILE, lower, depth, this.look.wallTint, cy);
           const faceLower = this.img(x, topY + 2 * TILE, lower, depth, this.look.wallTint, cy);
           imgs.push(faceUpper, faceLower);
-          const canDeco = wallW && wallE && this.isFloor(cx - 1, cy + 1) && this.isFloor(cx + 1, cy + 1);
+          const canDeco = wallW && wallE && !this.isFloor(cx - 1, cy) && !this.isFloor(cx + 1, cy);
           if (canDeco) {
             const r = rng.next();
             if (r < this.look.torchRate && cx - lastTorchX > 4) {
@@ -185,7 +180,18 @@ export class World {
     const glow = this.scene.add.image(x, y + 3, 'glow').setDepth(depth + 0.05).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.55).setScale(0.6).setTint(this.look.torchColor);
     (this.rows[cy] ??= []).push(glow);
     const light = this.scene.lights.addLight(x, y + 14, 110, this.look.torchColor, 1.6);
-    this.torches.push({ x, y, light, base: 1.6, phase: Math.random() * 10 });
+    this.torches.push({ x, y, light, base: 1.6, rad: 110, phase: Math.random() * 10 });
+  }
+
+  /** Standing brazier on the floor: a light source that also sorts with entities. */
+  addBrazier(x: number, y: number): void {
+    const s = this.scene.add.sprite(x, y, 'brazier_0').setOrigin(0.5, 1).setDepth(DEPTH_SORT + y).play({ key: 'brazier', startFrame: Math.floor(Math.random() * 3) });
+    const sh = this.scene.add.image(x, y, 'shadow').setDepth(DEPTH_SORT + y - 0.5);
+    const glow = this.scene.add.image(x, y - 9, 'glow').setDepth(DEPTH_SORT + y + 0.1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6).setScale(0.7).setTint(this.look.torchColor);
+    const cy = Math.floor(y / TILE);
+    (this.rows[cy] ??= []).push(s as unknown as Phaser.GameObjects.Image, sh, glow);
+    const light = this.scene.lights.addLight(x, y - 10, 130, this.look.torchColor, 1.8);
+    this.torches.push({ x, y, light, base: 1.8, rad: 130, phase: Math.random() * 10 });
   }
 
   /** Torch flicker, culling by row, fade of wall blocks hiding the given point. */
@@ -194,7 +200,7 @@ export class World {
     for (const tr of this.torches) {
       const f = Math.sin(this.t * 9 + tr.phase) * 0.12 + Math.sin(this.t * 23.7 + tr.phase * 3) * 0.08;
       tr.light.intensity = tr.base * (1 + f);
-      tr.light.radius = 110 * (1 + f * 0.3);
+      tr.light.radius = tr.rad * (1 + f * 0.3);
     }
     const view = cam.worldView;
     const r0 = Math.floor(view.y / TILE) - 1;
@@ -232,11 +238,4 @@ export class World {
   torchPositions(): { x: number; y: number }[] {
     return this.torches.map((t) => ({ x: t.x, y: t.y }));
   }
-}
-
-function darken(c: number, k: number): number {
-  const r = ((c >> 16) & 255) * k;
-  const g = ((c >> 8) & 255) * k;
-  const b = (c & 255) * k;
-  return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
 }
