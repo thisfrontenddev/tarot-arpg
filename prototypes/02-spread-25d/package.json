@@ -1,13 +1,12 @@
 {
-  "name": "tarot-arpg-prototype",
+  "name": "tarot-arpg-02-spread-25d",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
-    "preview": "vite preview"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "phaser": "3.90.0"

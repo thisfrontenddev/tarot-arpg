@@ -1,12 +1,13 @@
 {
-  "name": "tarot-arpg-v2",
+  "name": "tarot-arpg-01-topdown",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview"
   },
   "dependencies": {
     "phaser": "3.90.0"
