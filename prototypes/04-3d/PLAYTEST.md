@@ -2,6 +2,23 @@
 
 Short log of what felt good or bad, and ideas to try. Newest first.
 
+## Low-poly pass
+
+Good
+- Models read as shapes now, not boxes: lofted chests, hoods, skulls, claws and horns, all faceted and flat-shaded like SurrounDead.
+- Walls are stacked stone blocks in running bond with capstones; floors are hand-cut flagstones over dark mortar. The torch catches every facet.
+- Pillars are stacked drums, braziers have a stepped foot and a glowing coal heap, barrels bulge, the sarcophagus has an effigy.
+- Still about 280 fps in a 5-enemy fight on floor 3.
+
+Bad
+- The hero's pauldrons catch the torch from right above and can blow out.
+- Side walls seen at a grazing angle look a bit scaly from the block jitter.
+- The Devil is hard to judge at game zoom; a close-up camera for the boss intro would show it off.
+
+Ideas
+- A short boss-intro camera that frames the Devil rising.
+- Moss and cobweb props to break up long corridors.
+
 ## First build
 
 Good

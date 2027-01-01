@@ -1,8 +1,10 @@
 # 04 · Arcana Crypt (3D)
 
-A full 3D take on the core loop, in three.js. You start with **no arcana**. Clear a floor, step on the altar, and pick **1 of 3** Major cards. Four floors of crypt, then the boss: **XV · The Devil**. Every model is built in code from primitives; every texture is drawn on a canvas. No asset files.
+A full 3D take on the core loop, in three.js. You start with **no arcana**. Clear a floor, step on the altar, and pick **1 of 3** Major cards. Four floors of crypt, then the boss: **XV · The Devil**. Everything is low-poly and built in code: faceted, flat-shaded characters lofted from cross-sections, walls of chamfered stone blocks, hand-cut flagstones. No asset files, no textures on stone or bodies.
 
-![Floor 1](docs/floor.png)
+![Floor 2](docs/floor.png)
+
+![A fight on floor 3](docs/fight.png)
 
 ## Run
 
@@ -54,9 +56,10 @@ src/
   game/game.ts      states, player, enemies, cards, boss, run flow
   game/cards.ts     card data and card-face drawing
   gen/crypt.ts      floor generator (rooms, corridors, pillars, braziers, spikes) and boss arena
+  render/lowpoly.ts low-poly kit: loft, limbs, domes, chamfered blocks, hash jitter, merged builders
   render/stage.ts   renderer, camera, torch, light pool
-  render/level.ts   floor, walls, props, altar, see-through walls
-  render/models.ts  hero, skeleton, ghoul, imp, cultist, brute (code-built rigs)
+  render/level.ts   flagstones, block walls, pillars, props, altar, see-through walls
+  render/models.ts  hero, skeleton, ghoul, imp, cultist, brute (low-poly rigs)
   render/devil.ts   the boss model
   render/fx.ts      particles, slashes, rings, orbs
   render/post.ts    bloom and color grade
@@ -65,11 +68,12 @@ src/
 
 ## Test hooks
 
-In the browser console, `__game` exposes `giveCard(id)`, `killAll()`, `gotoFloor(n)` (5 is the boss), and `paused` + `sim(frames)` for stepping.
+In the browser console, `__game` exposes `giveCard(id)`, `killAll()`, `gotoFloor(n)` (5 is the boss), `camZoom` (force a close camera), and `paused` + `sim(frames)` for stepping. `__models` holds the model builders, for close-up lineups.
 
 ## Visual references
 
 Looked at gameplay screenshots before building, for mood only (nothing copied):
 
 - Diablo IV: dark caves with one light pool, a cold-lit boss arena, crypt arches and candle piles. [RPGFan gallery](https://www.rpgfan.com/gallery/diablo-iv-screenshots), [GamingBible](https://www.gamingbible.com/features/diablo-4-beta-evolved-visuals-same-old-gameplay-094282-20230320)
+- SurrounDead (model style): faceted low-poly characters and props, flat matte colours, chunky proportions, chipped stone and stakes. [Steam page](https://store.steampowered.com/app/1645820), [Synty case study](https://syntystore.com/blogs/blog/made-with-synty-surroundead)
 - Curse of the Dead Gods: pitch black with a torchlight circle, braziers you light, spike traps, a choice of 3 glowing rewards. [Steam page](https://store.steampowered.com/app/1123770), [PC Gamer](https://www.pcgamer.com/curse-of-the-dead-gods-is-a-fast-bloody-action-roguelike-with-a-striking-visual-style), [PlayStation Blog](https://blog.playstation.com/?p=346485), [Xbox Wire](https://news.xbox.com/en-us/2021/02/23/curse-of-the-dead-gods-available-now/), [Push Square](https://pushsquare.com/reviews/ps4/curse-of-the-dead-gods)

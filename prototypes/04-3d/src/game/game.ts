@@ -188,6 +188,8 @@ export class Game {
   cards: CardId[] = [];
   /** Test hook: aim at a world point instead of the mouse. */
   testAim: { x: number; z: number } | null = null;
+  /** Test hook: force a camera zoom (close-ups). */
+  camZoom: number | null = null;
   private cds: number[] = [0, 0, 0, 0];
   private wheelBlades: THREE.Group;
   private heroLight = new THREE.Vector3();
@@ -575,6 +577,7 @@ export class Game {
         fzp += (b.z - p.z) * 0.3;
       }
     }
+    if (this.camZoom !== null) this.stage.zoom = this.camZoom;
     this.hero.extra.torchTip.getWorldPosition(this.heroLight);
     // The light sits above the flame, so it spreads instead of blowing out the hero.
     this.heroLight.set((this.heroLight.x + p.x) / 2, 2.9 + this.hero.root.position.y, (this.heroLight.z + p.z) / 2);

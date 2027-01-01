@@ -2,12 +2,12 @@
 // camera side so they never hide the hero), pillars, braziers, wall sconces, props, the
 // altar that ends a floor, spike plates. Static pieces are merged into a few big meshes.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CELL, Crypt, Deco } from '../gen/crypt';
 import { RNG } from '../gen/rng';
 import { TEX } from './textures';
 import { additive, floorPlane, glowSprite, hdr } from './fx';
-import { glowMat, std } from './models';
+import { glowMat, std, PARTS } from './models';
+import { Builder, chamferBox, jitter, loft, rockGeo, trs } from './lowpoly';
 
 export const WALL_H = 3.4;
 export const LOW_H = 0.6;
@@ -53,64 +53,55 @@ export interface Spike {
 
 const flameCol = 0xff8a3a;
 
-class Batch {
-  private parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
-
-  add(geo: THREE.BufferGeometry, mat: THREE.Material, m: THREE.Matrix4): void {
-    const g = geo.index ? geo.clone() : geo.clone();
-    g.applyMatrix4(m);
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-    let list = this.parts.get(mat);
-    if (!list) this.parts.set(mat, (list = []));
-    list.push(g.index ? g : g);
+/** One Builder per material; each becomes a single merged mesh. */
+class Builders {
+  private map = new Map<THREE.Material, Builder>();
+  /** Per-material hash jitter [horizontal, vertical], for hand-cut stone. */
+  readonly jit = new Map<THREE.Material, [number, number]>();
+  get(m: THREE.Material): Builder {
+    let b = this.map.get(m);
+    if (!b) this.map.set(m, (b = new Builder()));
+    return b;
   }
-
-  build(parent: THREE.Object3D, shadows = true): THREE.Mesh[] {
-    const out: THREE.Mesh[] = [];
-    for (const [mat, geos] of this.parts) {
-      const indexed = geos.map((g) => (g.index ? g : indexGeo(g)));
-      const merged = mergeGeometries(indexed, false);
-      if (!merged) continue;
-      const mesh = new THREE.Mesh(merged, mat);
-      mesh.castShadow = shadows && !(mat instanceof THREE.MeshBasicMaterial);
-      mesh.receiveShadow = !(mat instanceof THREE.MeshBasicMaterial);
+  build(parent: THREE.Object3D, cast = true): void {
+    for (const [mat, b] of this.map) {
+      if (b.empty) continue;
+      const geo = b.build();
+      const j = this.jit.get(mat);
+      if (j) jitter(geo, j[0], 3, j[1]);
+      const mesh = new THREE.Mesh(geo, mat);
+      const glow = mat instanceof THREE.MeshBasicMaterial;
+      mesh.castShadow = cast && !glow;
+      mesh.receiveShadow = !glow;
       parent.add(mesh);
-      out.push(mesh);
-      for (const g of geos) g.dispose();
     }
-    this.parts.clear();
-    return out;
+    this.map.clear();
   }
 }
 
-function indexGeo(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const n = g.getAttribute('position').count;
-  const idx = new Array(n);
-  for (let i = 0; i < n; i++) idx[i] = i;
-  g.setIndex(idx);
-  return g;
+const _col = new THREE.Color();
+/** A stone colour: base shifted a little in hue and lightness. */
+function vary(rng: RNG, base: number, l = 0.1, h = 0.02): THREE.Color {
+  _col.setHex(base).offsetHSL(rng.range(-h, h), rng.range(-0.04, 0.04), rng.range(-l, l));
+  return _col;
 }
 
-const M = new THREE.Matrix4();
-const Q = new THREE.Quaternion();
-const E = new THREE.Euler();
-const V = new THREE.Vector3();
-const S = new THREE.Vector3();
-function mat4(x: number, y: number, z: number, sx: number, sy: number, sz: number, ry = 0, rx = 0, rz = 0): THREE.Matrix4 {
-  Q.setFromEuler(E.set(rx, ry, rz));
-  return M.compose(V.set(x, y, z), Q, S.set(sx, sy, sz));
-}
+const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const UP = V3(0, 1, 0);
 
-const GEO = {
-  box: new THREE.BoxGeometry(1, 1, 1),
-  cyl8: new THREE.CylinderGeometry(1, 1, 1, 8),
-  cyl12: new THREE.CylinderGeometry(1, 1, 1, 12),
-  bowl: new THREE.CylinderGeometry(1, 0.6, 1, 10, 1, true),
-  cone6: new THREE.ConeGeometry(1, 1, 6),
-  rock: new THREE.IcosahedronGeometry(1, 0),
-  ico: new THREE.IcosahedronGeometry(1, 1),
+// Shared low-poly parts (never disposed with a level).
+const SH = {
+  cone4: loft([{ y: 0, r: 1 }, { y: 1, r: 0 }], 4, { rot: Math.PI / 4 }),
   octa: new THREE.OctahedronGeometry(1, 0),
+  ico0: new THREE.IcosahedronGeometry(1, 0),
+  rocks: [1, 2, 3, 4, 5, 6].map((k) => rockGeo(k)),
+  drum: jitter(loft([{ y: 0, r: 0.46 }, { y: 0.06, r: 0.52 }, { y: 0.74, r: 0.52 }, { y: 0.8, r: 0.46 }], 8, { rot: Math.PI / 8 }), 0.02, 9),
+  skull: loft([{ y: -0.6, rx: 0.5, rz: 0.55, z: 0.25 }, { y: 0, rx: 0.9, rz: 1 }, { y: 0.6, rx: 0.85, rz: 0.95 }, { y: 1.0, r: 0 }], 7),
 };
+const SHARED = new Set<THREE.BufferGeometry>([...Object.values(SH).flat(), floorPlane]);
+
+const STONE = 0x625e64;
+const MORTAR = 0x16141a;
 
 export class Level {
   readonly group = new THREE.Group();
@@ -131,24 +122,34 @@ export class Level {
   constructor(readonly c: Crypt, seed: number) {
     const rng = new RNG(seed ^ 0x5151);
     this.heights = this.computeHeights();
-    const mWall = new THREE.MeshStandardMaterial({ map: TEX.wall, normalMap: TEX.wallN, roughness: 0.92, vertexColors: true });
-    const mTop = new THREE.MeshStandardMaterial({ map: TEX.top, roughness: 1, color: 0x7a7480 });
-    const mPillar = new THREE.MeshStandardMaterial({ map: TEX.wall, normalMap: TEX.wallN, roughness: 0.9, color: 0xb8b0a8 });
-    for (const m of [mWall, mTop, mPillar]) this.seeThrough(m);
-    this.buildFloor(rng);
-    this.buildWalls(mWall, mTop);
-    const batch = new Batch();
-    const glow = new Batch();
-    this.buildPillars(batch, mPillar);
+    const mk = (rough: number, see: boolean) => {
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, flatShading: true });
+      if (see) this.seeThrough(m);
+      return m;
+    };
+    this.mFloor = mk(0.95, false);
+    this.mWall = mk(0.92, true);
+    this.mProp = mk(0.85, false);
+    this.mGlow = glowMat(0xffb050, 6);
+    const B = new Builders();
+    B.jit.set(this.mFloor, [0.045, 0.012]);
+    B.jit.set(this.mWall, [0.025, 0.02]);
+    this.buildFloor(rng, B.get(this.mFloor));
+    this.buildWalls(rng, B.get(this.mWall));
+    this.buildPillars(rng, B.get(this.mWall));
     this.buildBraziers(rng);
-    this.buildSconces(rng, batch);
-    this.buildProps(rng, batch, glow);
+    this.buildSconces(rng, B.get(this.mProp));
+    this.buildProps(rng, B.get(this.mProp), B.get(this.mGlow));
     if (!c.boss) this.buildAltar();
     else this.buildPentagram();
     this.buildSpikes();
-    batch.build(this.group);
-    glow.build(this.group, false);
+    B.build(this.group);
   }
+
+  private mFloor: THREE.MeshStandardMaterial;
+  private mWall: THREE.MeshStandardMaterial;
+  private mProp: THREE.MeshStandardMaterial;
+  private mGlow: THREE.MeshBasicMaterial;
 
   private floorish(cx: number, cy: number): boolean {
     const c = this.c;
@@ -174,114 +175,137 @@ export class Level {
     return h;
   }
 
-  private buildFloor(rng: RNG): void {
+  /** Corner shade at a world point: darker near walls. */
+  private ao(wx: number, wz: number): number {
+    const gx = wx / CELL, gz = wz / CELL;
+    const x = Math.floor(gx), y = Math.floor(gz);
+    const fx = gx - x, fz = gz - y;
+    const wall = (cx: number, cy: number) => (this.floorish(cx, cy) ? 0 : 1);
+    // Distance-ish to the walls on each side of this cell.
+    let s = 1;
+    if (wall(x - 1, y)) s = Math.min(s, 0.45 + fx * 0.8);
+    if (wall(x + 1, y)) s = Math.min(s, 0.45 + (1 - fx) * 0.8);
+    if (wall(x, y - 1)) s = Math.min(s, 0.45 + fz * 0.8);
+    if (wall(x, y + 1)) s = Math.min(s, 0.45 + (1 - fz) * 0.8);
+    return Math.min(1, s);
+  }
+
+  /** Flagstones: each cell split into one to four chamfered slabs, over dark mortar. */
+  private buildFloor(rng: RNG, b: Builder): void {
     const c = this.c;
-    const pos: number[] = [];
-    const uv: number[] = [];
-    const col: number[] = [];
-    const idx: number[] = [];
-    const wallAt = (x: number, y: number) => (this.floorish(x, y) ? 0 : 1);
-    // Corner shade: darker where walls meet the floor.
-    const shade = (vx: number, vy: number) => {
-      const w = wallAt(vx - 1, vy - 1) + wallAt(vx, vy - 1) + wallAt(vx - 1, vy) + wallAt(vx, vy);
-      return [1, 0.62, 0.42, 0.3, 0.3][w];
+    const spikeCells = new Set(c.spikes);
+    const slab = (cx: number, cz: number, w: number, d: number) => {
+      const top = rng.range(-0.025, 0.0);
+      const l = (): number => rng.range(-0.018, 0.018);
+      const k = this.ao(cx, cz) * (rng.chance(0.08) ? 0.72 : 1);
+      const base = rng.chance(0.12) ? 0x4e5448 : rng.chance(0.18) ? 0x5e5650 : 0x565558;
+      b.color(vary(rng, base, 0.08), k);
+      b.block(V3(cx, top, cz), V3(1, 0, 0), UP, w - 0.06, d - 0.06, 0.16, 0.045, [l(), l(), l(), l()]);
     };
     for (let y = 0; y < c.rows; y++)
       for (let x = 0; x < c.cols; x++) {
         if (!this.floorish(x, y)) continue;
-        const b = pos.length / 3;
-        const tint = 0.9 + rng.next() * 0.12;
-        for (const [vx, vy] of [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]) {
-          pos.push(vx * CELL, 0, vy * CELL);
-          uv.push((vx * CELL) / 8, 1 - (vy * CELL) / 8);
-          const s = shade(vx, vy) * tint;
-          col.push(s, s, s);
+        const x0 = x * CELL, z0 = y * CELL;
+        b.color(MORTAR);
+        b.quad(V3(x0, -0.08, z0), V3(x0, -0.08, z0 + CELL), V3(x0 + CELL, -0.08, z0 + CELL), V3(x0 + CELL, -0.08, z0));
+        if (spikeCells.has(y * c.cols + x)) continue;
+        const roll = rng.next();
+        const h = CELL / 2;
+        if (roll < 0.4) {
+          for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) slab(x0 + h * dx + h / 2, z0 + h * dz + h / 2, h, h);
+        } else if (roll < 0.72) {
+          if (rng.chance(0.5)) for (const dx of [0, 1]) slab(x0 + h * dx + h / 2, z0 + h, h, CELL);
+          else for (const dz of [0, 1]) slab(x0 + h, z0 + h * dz + h / 2, CELL, h);
+        } else if (roll < 0.9) {
+          slab(x0 + h, z0 + h, CELL, CELL);
+        } else {
+          // One big slab and two small ones.
+          slab(x0 + h / 2, z0 + h, h, CELL);
+          slab(x0 + h + h / 2, z0 + h / 2, h, h);
+          slab(x0 + h + h / 2, z0 + h + h / 2, h, h);
         }
-        idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
       }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    const m = new THREE.MeshStandardMaterial({ map: TEX.floor, normalMap: TEX.floorN, roughness: 0.88, vertexColors: true });
-    const mesh = new THREE.Mesh(g, m);
-    mesh.receiveShadow = true;
-    this.group.add(mesh);
   }
 
-  private buildWalls(mWall: THREE.Material, mTop: THREE.Material): void {
+  /** Walls of stacked, chamfered stone blocks in running bond, capped with slabs. */
+  private buildWalls(rng: RNG, b: Builder): void {
     const c = this.c;
-    const sp: number[] = [], su: number[] = [], sc: number[] = [], si: number[] = [];
-    const tp: number[] = [], tu: number[] = [], ti: number[] = [];
     const H = (x: number, y: number) => (x < 0 || y < 0 || x >= c.cols || y >= c.rows ? 0 : this.heights[y * c.cols + x]);
-    const quad = (a: number[], b: number[], cc: number[], d: number[], uvs: number[][], shades: number[]) => {
-      const base = sp.length / 3;
-      for (const [k, p] of [a, b, cc, d].entries()) {
-        sp.push(p[0], p[1], p[2]);
-        su.push(uvs[k][0], uvs[k][1]);
-        sc.push(shades[k], shades[k], shades[k]);
-      }
-      si.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    };
-    const shadeAt = (y: number) => 0.45 + 0.55 * Math.min(1, y / 1.6);
+    const sides: [number, number, THREE.Vector3, THREE.Vector3][] = [
+      [0, 1, V3(0, 0, 1), V3(1, 0, 0)],
+      [0, -1, V3(0, 0, -1), V3(-1, 0, 0)],
+      [1, 0, V3(1, 0, 0), V3(0, 0, -1)],
+      [-1, 0, V3(-1, 0, 0), V3(0, 0, 1)],
+    ];
+    const o = new THREE.Vector3();
     for (let y = 0; y < c.rows; y++)
       for (let x = 0; x < c.cols; x++) {
         const h = H(x, y);
         if (!h) continue;
-        const x0 = x * CELL, x1 = x0 + CELL, z0 = y * CELL, z1 = z0 + CELL;
-        // Sides: towards any neighbour lower than this wall.
-        const sides: [number, number, number[], number[], number[], number[]][] = [
-          [0, 1, [x0, 0, z1], [x1, 0, z1], [x1, h, z1], [x0, h, z1]], // south (+z)
-          [0, -1, [x1, 0, z0], [x0, 0, z0], [x0, h, z0], [x1, h, z0]], // north
-          [1, 0, [x1, 0, z1], [x1, 0, z0], [x1, h, z0], [x1, h, z1]], // east
-          [-1, 0, [x0, 0, z0], [x0, 0, z1], [x0, h, z1], [x0, h, z0]], // west
-        ];
-        for (const [dx, dy, a, b, cc, d] of sides) {
+        const cx = (x + 0.5) * CELL, cz = (y + 0.5) * CELL;
+        for (const [dx, dy, n, u] of sides) {
           const nh = H(x + dx, y + dy);
           if (nh >= h) continue;
-          const bottom = nh;
-          const A = [a[0], bottom, a[2]], B = [b[0], bottom, b[2]];
-          const u0 = dx === 0 ? a[0] / CELL : a[2] / CELL;
-          const u1 = dx === 0 ? b[0] / CELL : b[2] / CELL;
-          quad(A, B, cc, d, [[u0, bottom / CELL], [u1, bottom / CELL], [u1, h / CELL], [u0, h / CELL]], [shadeAt(bottom), shadeAt(bottom), shadeAt(h), shadeAt(h)]);
+          // The face plane, and its left end (u = 0).
+          const face = V3(cx + dx * CELL * 0.5, 0, cz + dy * CELL * 0.5);
+          const left = face.clone().addScaledVector(u, -CELL / 2);
+          const at = (uu: number, vv: number, out = 0) => left.clone().addScaledVector(u, uu).setY(vv).addScaledVector(n, out);
+          // Mortar behind the blocks.
+          b.color(MORTAR);
+          b.quad(at(0, nh, -0.03), at(CELL, nh, -0.03), at(CELL, h, -0.03), at(0, h, -0.03));
+          const courses = Math.max(1, Math.round((h - nh) / 0.48));
+          const ch = (h - nh) / courses;
+          for (let k = 0; k < courses; k++) {
+            let cur = (k + x + y) % 2 ? -rng.range(0.25, 0.5) : 0;
+            const v0 = nh + k * ch;
+            while (cur < CELL - 0.05) {
+              const w = rng.range(0.55, 1.05);
+              const s0 = Math.max(0, cur), s1 = Math.min(CELL, cur + w);
+              cur += w;
+              if (s1 - s0 < 0.18) continue;
+              const shade = (0.5 + 0.5 * Math.min(1, (v0 + ch / 2) / 1.8)) * (rng.chance(0.1) ? 0.75 : 1);
+              const base = rng.chance(0.1) ? 0x5c6456 : rng.chance(0.2) ? 0x786e66 : STONE;
+              b.color(vary(rng, base, 0.08), shade);
+              const l = (): number => rng.range(-0.02, 0.02);
+              o.copy(at((s0 + s1) / 2, v0 + ch / 2, rng.range(0, 0.045)));
+              b.block(o, u, n, s1 - s0 - 0.05, ch - 0.05, 0.3, 0.05, [l(), l(), l(), l()]);
+            }
+          }
         }
-        const base = tp.length / 3;
-        tp.push(x0, h, z0, x0, h, z1, x1, h, z1, x1, h, z0);
-        tu.push(x0 / 4, z0 / 4, x0 / 4, z1 / 4, x1 / 4, z1 / 4, x1 / 4, z0 / 4);
-        ti.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        // Capstones: 2 x 2 rough slabs.
+        const x0 = x * CELL, z0 = y * CELL;
+        for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+          b.color(vary(rng, 0x4c4854, 0.08));
+          const l = (): number => rng.range(-0.025, 0.025);
+          b.block(V3(x0 + 0.5 + dx, h + rng.range(0, 0.04), z0 + 0.5 + dz), V3(1, 0, 0), UP, 0.97, 0.97, 0.25, 0.06, [l(), l(), l(), l()]);
+        }
       }
-    const side = new THREE.BufferGeometry();
-    side.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-    side.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2));
-    side.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
-    side.setIndex(si);
-    side.computeVertexNormals();
-    const top = new THREE.BufferGeometry();
-    top.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3));
-    top.setAttribute('uv', new THREE.Float32BufferAttribute(tu, 2));
-    top.setIndex(ti);
-    top.computeVertexNormals();
-    for (const [g, m] of [[side, mWall], [top, mTop]] as const) {
-      const mesh = new THREE.Mesh(g, m);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      this.group.add(mesh);
-    }
   }
 
-  private buildPillars(batch: Batch, mat: THREE.Material): void {
+  private buildPillars(rng: RNG, b: Builder): void {
     const c = this.c;
-    const cap = std(0x4a4650, 0.9);
-    this.seeThrough(cap);
     for (let i = 0; i < c.deco.length; i++) {
       if (c.deco[i] !== Deco.Pillar) continue;
       const p = c.cellCenter(i);
-      batch.add(GEO.box, cap, mat4(p.x, 0.2, p.z, 1.5, 0.4, 1.5));
-      batch.add(GEO.box, cap, mat4(p.x, 0.5, p.z, 1.25, 0.2, 1.25));
-      batch.add(GEO.cyl8, mat, mat4(p.x, 0.6 + 1.6, p.z, 0.52, 3.2, 0.52, Math.PI / 8));
-      batch.add(GEO.box, cap, mat4(p.x, 3.9, p.z, 1.4, 0.35, 1.4));
+      b.color(vary(rng, 0x4e4a56, 0.05));
+      b.geo(chamferBox(1.5, 0.4, 1.5, 0.07), trs(p.x, 0.2, p.z, 1, 1, 1, rng.range(-0.05, 0.05)));
+      b.color(vary(rng, 0x5a5662, 0.05));
+      b.geo(chamferBox(1.2, 0.22, 1.2, 0.05), trs(p.x, 0.5, p.z, 1, 1, 1, rng.range(-0.08, 0.08)));
+      // Shaft of stacked drums, each turned and nudged a little.
+      for (let k = 0; k < 4; k++) {
+        b.color(vary(rng, 0x77717a, 0.07));
+        b.geo(SH.drum, trs(p.x + rng.range(-0.02, 0.02), 0.61 + k * 0.8, p.z + rng.range(-0.02, 0.02), 1, 1, 1, rng.range(0, Math.PI)));
+      }
+      b.color(vary(rng, 0x5a5662, 0.05));
+      b.geo(chamferBox(1.2, 0.22, 1.2, 0.05), trs(p.x, 3.82, p.z, 1, 1, 1, rng.range(-0.08, 0.08)));
+      b.color(vary(rng, 0x4a4652, 0.05));
+      b.geo(chamferBox(1.5, 0.34, 1.5, 0.07), trs(p.x, 4.08, p.z, 1, 1, 1, rng.range(-0.05, 0.05)));
+      // Fallen chips at the foot.
+      for (let k = 0; k < 3; k++) {
+        const a = rng.range(0, Math.PI * 2);
+        b.color(vary(rng, 0x5a5662, 0.06));
+        b.geo(rng.pick(SH.rocks), trs(p.x + Math.cos(a) * 0.95, 0.05, p.z + Math.sin(a) * 0.95, rng.range(0.08, 0.16), rng.range(0.06, 0.1), rng.range(0.08, 0.16), rng.range(0, 6)));
+      }
       this.solids.push({ x: p.x, z: p.z, r: 0.85 });
     }
   }
@@ -304,35 +328,41 @@ export class Level {
 
   private buildBraziers(rng: RNG): void {
     const c = this.c;
-    const stone = std(0x5a5660, 0.9);
-    const iron = std(0x2a2628, 0.5, 0.7);
     for (let i = 0; i < c.deco.length; i++) {
       if (c.deco[i] !== Deco.Brazier) continue;
       const p = c.cellCenter(i);
       const g = new THREE.Group();
       g.position.set(p.x, 0, p.z);
-      const add = (geo: THREE.BufferGeometry, m: THREE.Material, y: number, sx: number, sy: number, sz: number) => {
-        const mesh = new THREE.Mesh(geo, m);
-        mesh.position.y = y;
-        mesh.scale.set(sx, sy, sz);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        g.add(mesh);
-        return mesh;
-      };
-      add(GEO.cyl8, stone, 0.15, 0.55, 0.3, 0.55);
-      add(GEO.cyl8, stone, 0.6, 0.3, 0.9, 0.3);
-      const bowl = add(GEO.bowl, iron, 1.2, 0.6, 0.35, 0.6);
-      (bowl.material as THREE.Material).side = THREE.DoubleSide;
+      g.rotation.y = rng.range(0, Math.PI);
+      const b = new Builder();
+      // Stepped stone foot and a column.
+      b.color(vary(rng, 0x55515c, 0.05));
+      b.geo(loft([{ y: 0, r: 0.62 }, { y: 0.22, r: 0.62 }, { y: 0.22, r: 0.48 }, { y: 0.34, r: 0.44 }], 6));
+      b.color(vary(rng, 0x625e6a, 0.05));
+      b.geo(jitter(loft([{ y: 0.3, r: 0.27 }, { y: 0.88, r: 0.23 }, { y: 0.92, r: 0.32 }, { y: 1.02, r: 0.32 }], 6), 0.015, i));
+      // Iron bowl, outside and in, with three claws on the rim.
+      b.color(0x2e2a2c);
+      b.geo(loft([{ y: 1.0, r: 0.28 }, { y: 1.18, r: 0.55 }, { y: 1.34, r: 0.64 }, { y: 1.4, r: 0.62 }], 8, { open: true }));
+      b.geo(loft([{ y: 1.2, r: 0.42 }, { y: 1.4, r: 0.6 }], 8, { open: true, flip: true }));
+      b.geo(loft([{ y: 1.2, r: 0.42 }, { y: 1.2, r: 0 }], 8, { open: true, flip: true }));
+      b.color(0x3a3436);
       for (let k = 0; k < 3; k++) {
-        const leg = add(GEO.box, iron, 1.0, 0.06, 0.5, 0.06);
         const a = (k / 3) * Math.PI * 2;
-        leg.position.set(Math.cos(a) * 0.4, 1.05, Math.sin(a) * 0.4);
-        leg.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4);
+        b.geo(SH.cone4, trs(Math.cos(a) * 0.6, 1.36, Math.sin(a) * 0.6, 0.05, 0.22, 0.05, -a, 0, 0));
       }
-      const coals = new THREE.Mesh(GEO.cyl12, new THREE.MeshBasicMaterial({ color: hdr(0x3a1008, 1) }));
-      coals.position.y = 1.3;
-      coals.scale.set(0.5, 0.05, 0.5);
+      const body = new THREE.Mesh(b.build(), this.mProp);
+      body.castShadow = body.receiveShadow = true;
+      g.add(body);
+      // A heap of coals; glows once lit.
+      const cb = new Builder();
+      for (let k = 0; k < 9; k++) {
+        const a = rng.range(0, Math.PI * 2);
+        const d = rng.range(0, 0.38);
+        cb.geo(rng.pick(SH.rocks), trs(Math.cos(a) * d, 1.26 + rng.range(0, 0.05), Math.sin(a) * d, rng.range(0.09, 0.15), rng.range(0.06, 0.1), rng.range(0.09, 0.15), rng.range(0, 6)));
+      }
+      const cg = cb.build();
+      cg.deleteAttribute('color');
+      const coals = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: hdr(0x3a1008, 1) }));
       g.add(coals);
       const flames = this.addFlame(g, 0, 1.3, 0, 1.3);
       for (const f of flames) f.visible = false;
@@ -354,9 +384,8 @@ export class Level {
   }
 
   /** Torches on tall walls whose face the camera sees (their south side opens onto floor). */
-  private buildSconces(rng: RNG, batch: Batch): void {
+  private buildSconces(rng: RNG, b: Builder): void {
     const c = this.c;
-    const iron = std(0x242022, 0.5, 0.7);
     const taken: number[] = [];
     for (let y = 0; y < c.rows; y++)
       for (let x = 0; x < c.cols; x++) {
@@ -366,25 +395,18 @@ export class Level {
         if (taken.some((t) => Math.abs((t % c.cols) - x) + Math.abs(Math.floor(t / c.cols) - y) < 5)) continue;
         taken.push(i);
         const px = (x + 0.5) * CELL;
-        const pz = (y + 1) * CELL;
-        batch.add(GEO.box, iron, mat4(px, 2.0, pz + 0.12, 0.12, 0.5, 0.2));
-        batch.add(GEO.box, iron, mat4(px, 2.2, pz + 0.3, 0.08, 0.08, 0.4, 0, 0.5));
-        batch.add(GEO.bowl, iron, mat4(px, 2.35, pz + 0.45, 0.16, 0.14, 0.16));
-        this.addFlame(this.group, px, 2.4, pz + 0.45, 0.7);
+        const pz = (y + 1) * CELL + 0.05;
+        b.color(0x2a2628);
+        b.geo(chamferBox(0.18, 0.55, 0.1, 0.02), trs(px, 2.0, pz + 0.05, 1, 1, 1));
+        b.geo(chamferBox(0.07, 0.07, 0.42, 0.015), trs(px, 2.18, pz + 0.26, 1, 1, 1, 0, -0.45));
+        b.geo(loft([{ y: 0, r: 0.06 }, { y: 0.12, r: 0.15 }, { y: 0.16, r: 0.14 }], 6), trs(px, 2.26, pz + 0.44, 1, 1, 1));
+        this.addFlame(this.group, px, 2.42, pz + 0.44, 0.7);
         this.lights.push({ pos: new THREE.Vector3(px, 2.6, pz + 0.9), color: 0xff9a4a, intensity: 12, distance: 10, lit: true, phase: rng.range(0, 10), flicker: 0.3 });
       }
   }
 
-  private buildProps(rng: RNG, batch: Batch, glow: Batch): void {
+  private buildProps(rng: RNG, b: Builder, glow: Builder): void {
     const c = this.c;
-    const bone = std(0xcfc3a6, 0.85);
-    const rock = std(0x3a3638, 0.95);
-    const wax = std(0xd8cfb0, 0.7);
-    const stone = std(0x4e4a52, 0.9);
-    const stoneDark = std(0x35323a, 0.9);
-    const flameGlow = glowMat(0xffb050, 6);
-    const wood = std(0x4a3220, 0.9);
-    const band = std(0x2a2422, 0.5, 0.7);
     const edge: number[] = [];
     for (let y = 0; y < c.rows; y++)
       for (let x = 0; x < c.cols; x++) {
@@ -396,6 +418,7 @@ export class Level {
       }
     rng.shuffle(edge);
     const startRoom = c.boss ? -1 : c.startRoom;
+    const boneCol = 0xcfc3a2;
     let placed = 0;
     for (const i of edge) {
       if (placed > c.rooms.length * 4) break;
@@ -405,67 +428,103 @@ export class Level {
       const roll = rng.next();
       const jx = p.x + rng.range(-0.3, 0.3);
       const jz = p.z + rng.range(-0.3, 0.3);
-      if (roll < 0.35) this.addBreakable(jx, jz, rng, wood, band);
+      if (roll < 0.35) this.addBreakable(jx, jz, rng);
       else if (roll < 0.6) {
-        // Bone pile.
-        for (let k = 0; k < 7; k++) {
+        // Bone pile with a skull on top.
+        for (let k = 0; k < 8; k++) {
           const a = rng.range(0, Math.PI * 2);
-          const d = rng.range(0, 0.6);
-          batch.add(GEO.cyl8, bone, mat4(jx + Math.cos(a) * d, 0.05, jz + Math.sin(a) * d, 0.04, rng.range(0.35, 0.6), 0.04, rng.range(0, 3), Math.PI / 2));
+          const d = rng.range(0, 0.55);
+          b.color(vary(rng, boneCol, 0.08));
+          b.geo(PARTS.boneGeo(rng.range(0.35, 0.55), 0.028), trs(jx + Math.cos(a) * d, 0.04 + k * 0.012, jz + Math.sin(a) * d, 1, 1, 1, rng.range(0, 6), Math.PI / 2 + rng.range(-0.2, 0.2)));
         }
-        batch.add(GEO.ico, bone, mat4(jx, 0.12, jz, 0.13, 0.14, 0.15, rng.range(0, 6)));
+        b.color(vary(rng, boneCol, 0.05));
+        b.geo(SH.skull, trs(jx, 0.16, jz, 0.13, 0.13, 0.13, rng.range(0, 6), rng.range(-0.4, 0.4)));
+        b.color(0x0a0808);
+        const sk = rng.range(0, 6);
+        b.geo(SH.ico0, trs(jx + Math.sin(sk) * 0.11, 0.18, jz + Math.cos(sk) * 0.11, 0.04, 0.035, 0.04));
       } else if (roll < 0.8) {
-        // Candle cluster.
+        // Candle cluster on a wax puddle.
+        b.color(0x8a8068);
+        b.geo(jitter(loft([{ y: 0, r: 0.34 }, { y: 0.02, r: 0.28 }], 7), 0.04, i), trs(jx, 0, jz, 1, 1, 1));
         const n = rng.int(3, 6);
         for (let k = 0; k < n; k++) {
-          const cx = jx + rng.range(-0.4, 0.4);
-          const cz = jz + rng.range(-0.4, 0.4);
+          const cx = jx + rng.range(-0.35, 0.35);
+          const cz = jz + rng.range(-0.35, 0.35);
           const h = rng.range(0.15, 0.5);
-          batch.add(GEO.cyl8, wax, mat4(cx, h / 2, cz, 0.05, h, 0.05));
-          glow.add(GEO.ico, flameGlow, mat4(cx, h + 0.05, cz, 0.03, 0.06, 0.03));
+          b.color(vary(rng, 0xe0d6b4, 0.05));
+          b.geo(loft([{ y: 0, r: 0.06 }, { y: h * 0.9, r: 0.05 }, { y: h, r: 0.042 }], 6), trs(cx, 0, cz, 1, 1, 1, rng.range(0, 1)));
+          glow.geo(SH.octa, trs(cx, h + 0.06, cz, 0.03, 0.065, 0.03));
         }
         const l = this.lights.find((q) => q.pos.distanceTo(new THREE.Vector3(jx, 0.6, jz)) < 5);
         if (!l) this.lights.push({ pos: new THREE.Vector3(jx, 0.8, jz), color: 0xffa050, intensity: 4, distance: 5, lit: true, phase: rng.range(0, 10), flicker: 0.2 });
       } else {
-        // Rubble.
-        for (let k = 0; k < 5; k++) batch.add(GEO.rock, rock, mat4(jx + rng.range(-0.6, 0.6), 0.08, jz + rng.range(-0.6, 0.6), rng.range(0.1, 0.25), rng.range(0.08, 0.18), rng.range(0.1, 0.25), rng.range(0, 6)));
+        // Rubble fallen from the wall.
+        for (let k = 0; k < 6; k++) {
+          b.color(vary(rng, STONE, 0.08));
+          const s = rng.range(0.1, 0.28);
+          b.geo(rng.pick(SH.rocks), trs(jx + rng.range(-0.6, 0.6), s * 0.4, jz + rng.range(-0.6, 0.6), s, s * rng.range(0.6, 0.9), s * rng.range(0.8, 1.2), rng.range(0, 6)));
+        }
       }
       placed++;
     }
-    // A sarcophagus in the middle of some rooms.
+    // A sarcophagus with a carved effigy in the middle of some rooms.
     c.rooms.forEach((r, ri) => {
       if (ri === startRoom || ri === c.exitRoom || c.boss || r.w < 6 || r.h < 6 || !rng.chance(0.45)) return;
       const cx = r.cx;
       const cz = r.cz;
       if (!c.isOpen(cx, cz)) return;
       const rot = rng.chance(0.5) ? 0 : Math.PI / 2;
-      batch.add(GEO.box, stoneDark, mat4(cx, 0.35, cz, 1.0, 0.7, 2.2, rot));
-      batch.add(GEO.box, stone, mat4(cx, 0.78, cz, 1.15, 0.16, 2.35, rot));
-      batch.add(GEO.box, stone, mat4(cx, 0.9, cz, 0.12, 0.08, 1.2, rot));
-      batch.add(GEO.box, stone, mat4(cx, 0.9, cz + (rot ? 0 : -0.5), rot ? 0.12 : 0.7, 0.08, rot ? 0.7 : 0.12, rot));
+      const M = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => {
+        const lx = rot ? z : x, lz = rot ? -x : z;
+        return trs(cx + lx, y, cz + lz, sx, sy, sz, rot);
+      };
+      b.color(vary(rng, 0x48444e, 0.04));
+      b.geo(chamferBox(1.05, 0.2, 2.3, 0.05), M(0, 0.1, 0));
+      b.color(vary(rng, 0x5a5660, 0.04));
+      b.geo(chamferBox(0.95, 0.55, 2.15, 0.05), M(0, 0.45, 0));
+      b.color(vary(rng, 0x6a6670, 0.04));
+      b.geo(chamferBox(1.12, 0.16, 2.35, 0.05), M(0, 0.8, 0));
+      // Effigy: head on a pillow, body, folded hands.
+      b.color(vary(rng, 0x7a7680, 0.03));
+      b.geo(chamferBox(0.42, 0.08, 0.26, 0.03), M(0, 0.92, -0.82));
+      b.geo(SH.skull, M(0, 0.99, -0.8, 0.11, 0.1, 0.12));
+      b.geo(loft([{ y: -0.65, rx: 0.2, rz: 0.08 }, { y: -0.1, rx: 0.27, rz: 0.1 }, { y: 0.45, rx: 0.24, rz: 0.09 }], 6), trs(cx, 0.96, cz, 1, 1, 1, rot, Math.PI / 2));
+      b.geo(SH.ico0, M(0, 1.08, -0.2, 0.09, 0.06, 0.12));
       this.solids.push({ x: cx, z: cz, r: 1.1 });
     });
   }
 
-  private addBreakable(x: number, z: number, rng: RNG, wood: THREE.Material, band: THREE.Material): void {
+  private addBreakable(x: number, z: number, rng: RNG): void {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rng.range(0, Math.PI);
-    const part = (geo: THREE.BufferGeometry, m: THREE.Material, y: number, sx: number, sy: number, sz: number) => {
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.y = y;
-      mesh.scale.set(sx, sy, sz);
-      mesh.castShadow = mesh.receiveShadow = true;
-      g.add(mesh);
-    };
+    const b = new Builder();
+    const wood = 0x6a4a2c;
+    const iron = 0x2e2a2a;
     if (rng.chance(0.5)) {
-      part(GEO.cyl12, wood, 0.42, 0.34, 0.84, 0.34);
-      part(GEO.cyl12, band, 0.2, 0.36, 0.06, 0.36);
-      part(GEO.cyl12, band, 0.66, 0.36, 0.06, 0.36);
+      // Barrel: bulging staves, two iron hoops, a lid.
+      b.color(vary(rng, wood, 0.06));
+      b.geo(loft([{ y: 0, r: 0.3 }, { y: 0.2, r: 0.35 }, { y: 0.42, r: 0.37 }, { y: 0.64, r: 0.35 }, { y: 0.84, r: 0.3 }], 9));
+      b.color(iron);
+      b.geo(loft([{ y: 0.15, r: 0.35 }, { y: 0.22, r: 0.365 }], 9, { open: true }));
+      b.geo(loft([{ y: 0.62, r: 0.365 }, { y: 0.69, r: 0.345 }], 9, { open: true }));
+      b.color(vary(rng, 0x4e3620, 0.05));
+      b.geo(loft([{ y: 0.84, r: 0.27 }, { y: 0.86, r: 0.27 }], 9));
     } else {
-      part(GEO.box, wood, 0.35, 0.7, 0.7, 0.7);
-      part(GEO.box, band, 0.35, 0.74, 0.08, 0.74);
+      // Crate with an X brace on each side.
+      b.color(vary(rng, wood, 0.06));
+      b.geo(chamferBox(0.7, 0.7, 0.7, 0.04), trs(0, 0.35, 0, 1, 1, 1));
+      b.color(vary(rng, 0x4e3620, 0.05));
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2;
+        const ox = Math.sin(a) * 0.36, oz = Math.cos(a) * 0.36;
+        for (const d of [1, -1]) b.geo(chamferBox(0.09, 0.9, 0.04, 0.012), trs(ox, 0.35, oz, 1, 1, 1, a, 0, d * 0.78));
+      }
+      b.geo(chamferBox(0.74, 0.06, 0.74, 0.02), trs(0, 0.7, 0, 1, 1, 1));
     }
+    const m = new THREE.Mesh(b.build(), this.mProp);
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
     this.group.add(g);
     this.breakables.push({ x, z, r: 0.42, obj: g, alive: true });
   }
@@ -473,21 +532,21 @@ export class Level {
   private buildAltar(): void {
     const c = this.c;
     const e = c.exit;
-    const stone = std(0x55505a, 0.85);
     const g = new THREE.Group();
     g.position.set(e.x, 0, e.z);
-    for (const [y, s, h] of [[0.1, 3.2, 0.2], [0.3, 2.4, 0.2]] as const) {
-      const m = new THREE.Mesh(GEO.box, stone);
-      m.position.y = y;
-      m.scale.set(s, h, s);
-      m.receiveShadow = m.castShadow = true;
-      g.add(m);
-    }
+    const b = new Builder();
+    b.color(0x4a4652);
+    b.geo(loft([{ y: 0, r: 1.8 }, { y: 0.2, r: 1.8 }, { y: 0.2, r: 1.5 }, { y: 0.38, r: 1.5 }], 8, { rot: Math.PI / 8 }));
+    b.color(0x5c5864);
+    b.geo(loft([{ y: 0.36, r: 0.42 }, { y: 0.5, r: 0.42 }, { y: 0.5, r: 0.28 }, { y: 1.02, r: 0.22 }, { y: 1.1, r: 0.36 }, { y: 1.2, r: 0.32 }], 6));
+    const mesh = new THREE.Mesh(b.build(), this.mProp);
+    mesh.castShadow = mesh.receiveShadow = true;
+    g.add(mesh);
     const ring = new THREE.Mesh(floorPlane, additive(hdr(0xf2b134, 0.5), TEX.rune, 0.6));
-    ring.position.y = 0.42;
-    ring.scale.set(2.3, 1, 2.3);
+    ring.position.y = 0.395;
+    ring.scale.set(2.7, 1, 2.7);
     g.add(ring);
-    const gem = new THREE.Mesh(GEO.octa, new THREE.MeshStandardMaterial({ color: 0x3a2a10, emissive: 0xf2b134, emissiveIntensity: 0.3, roughness: 0.3, metalness: 0.5, flatShading: true }));
+    const gem = new THREE.Mesh(SH.octa, new THREE.MeshStandardMaterial({ color: 0x3a2a10, emissive: 0xf2b134, emissiveIntensity: 0.3, roughness: 0.3, metalness: 0.5, flatShading: true }));
     gem.position.y = 1.6;
     gem.scale.set(0.3, 0.5, 0.3);
     g.add(gem);
@@ -520,27 +579,29 @@ export class Level {
 
   private buildSpikes(): void {
     const c = this.c;
-    const iron = std(0x2a282c, 0.5, 0.7);
-    const spikeMat = std(0x9a948c, 0.35, 0.8);
-    const cones: THREE.BufferGeometry[] = [];
+    const iron = std(0x2e2c30, 0.6, 0.3);
+    const spikeMat = std(0x9a948c, 0.4, 0.5);
+    const sb = new Builder();
     for (let gy = 0; gy < 4; gy++)
-      for (let gx = 0; gx < 4; gx++) {
-        const g = GEO.cone6.clone();
-        g.applyMatrix4(mat4(-0.6 + gx * 0.4, 0.3, -0.6 + gy * 0.4, 0.07, 0.6, 0.07));
-        cones.push(g);
-      }
-    const spikeGeo = mergeGeometries(cones)!;
+      for (let gx = 0; gx < 4; gx++) sb.geo(SH.cone4, trs(-0.6 + gx * 0.4, 0, -0.6 + gy * 0.4, 0.07, 0.6, 0.07, (gx + gy) * 0.4));
+    const spikeGeo = sb.build();
+    spikeGeo.deleteAttribute('color');
+    const pb = new Builder();
+    pb.geo(chamferBox(1.9, 0.08, 1.9, 0.03));
+    for (let gy = 0; gy < 4; gy++)
+      for (let gx = 0; gx < 4; gx++) pb.geo(chamferBox(0.16, 0.02, 0.16, 0.01), trs(-0.6 + gx * 0.4, 0.045, -0.6 + gy * 0.4, 1, 1, 1));
+    const plateGeo = pb.build();
+    plateGeo.deleteAttribute('color');
     for (const i of c.spikes) {
       const p = c.cellCenter(i);
-      const plate = new THREE.Mesh(GEO.box, iron);
-      plate.position.set(p.x, 0.03, p.z);
-      plate.scale.set(1.8, 0.06, 1.8);
+      const plate = new THREE.Mesh(plateGeo, iron);
+      plate.position.set(p.x, 0.0, p.z);
       plate.receiveShadow = true;
       const spikes = new THREE.Mesh(spikeGeo, spikeMat);
       spikes.position.set(p.x, -0.6, p.z);
       spikes.castShadow = true;
       const glow = new THREE.Mesh(floorPlane, additive(hdr(0xff3a1a, 1.5), TEX.ring, 0));
-      glow.position.set(p.x, 0.08, p.z);
+      glow.position.set(p.x, 0.09, p.z);
       glow.scale.set(2.2, 1, 2.2);
       this.group.add(plate, spikes, glow);
       this.spikes.push({ x: p.x, z: p.z, plate, spikes, glow, t: Math.random() * 3 });
@@ -615,7 +676,7 @@ void main() {`,
     this.group.removeFromParent();
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && m.geometry && !(Object.values(GEO) as THREE.BufferGeometry[]).includes(m.geometry) && m.geometry !== floorPlane) m.geometry.dispose();
+      if (m.isMesh && m.geometry && !SHARED.has(m.geometry)) m.geometry.dispose();
     });
   }
 }

@@ -1,30 +1,10 @@
-// XV · The Devil, built from primitives: goat legs, a red giant's chest, a goat skull with
+// XV · The Devil, low-poly and lofted: goat legs, a red giant's chest, a goat skull with
 // tapered spiral horns, bat wings, a trident, broken chains. About 5 m tall.
 import * as THREE from 'three';
 import { glowMat, std } from './models';
 import { glowSprite, hdr } from './fx';
 import { TEX } from './textures';
-
-/** Tube along a curve, tapering from r0 to r1. */
-function taperedTube(curve: THREE.Curve<THREE.Vector3>, seg: number, r0: number, r1: number): THREE.BufferGeometry {
-  const g = new THREE.TubeGeometry(curve, seg, 1, 7, false);
-  const pos = g.getAttribute('position') as THREE.BufferAttribute;
-  const radial = 8;
-  const c = new THREE.Vector3();
-  const v = new THREE.Vector3();
-  for (let i = 0; i <= seg; i++) {
-    const t = i / seg;
-    curve.getPointAt(t, c);
-    const r = r0 + (r1 - r0) * t;
-    for (let j = 0; j < radial; j++) {
-      const k = i * radial + j;
-      v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
-      pos.setXYZ(k, v.x, v.y, v.z);
-    }
-  }
-  g.computeVertexNormals();
-  return g;
-}
+import { chamferBox, curve, domeGeo, jitter, limbGeo, loft, taperTube } from './lowpoly';
 
 function wingShape(): THREE.Shape {
   const s = new THREE.Shape();
@@ -64,22 +44,18 @@ export class DevilModel {
   private t = 0;
 
   constructor() {
-    const skin = std(0x7a1c14, 0.75);
-    const skinDark = std(0x3e0e0a, 0.8);
-    const fur = std(0x2a1a14, 1);
+    const skin = std(0x8a2216, 0.75);
+    const skinDark = std(0x461008, 0.8);
+    const fur = std(0x2e1c16, 1);
     const horn = std(0xd8caa8, 0.6);
-    const hoof = std(0x151012, 0.4, 0.3);
-    const iron = std(0x2e2a2c, 0.45, 0.8);
-    const gold = std(0xc89a3a, 0.35, 0.8);
-    const wingMat = new THREE.MeshStandardMaterial({ color: 0x4a0c0a, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x200202, flatShading: true });
+    const hoof = std(0x171214, 0.5, 0.2);
+    const iron = std(0x34302f, 0.55, 0.4);
+    const gold = std(0xc89a3a, 0.4, 0.5);
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0x4e0e0a, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x200202, flatShading: true });
     this.mats.push(skin, skinDark, fur, horn, hoof, iron, gold, wingMat);
     for (const m of this.mats) m.userData.baseEmissive = m.emissive.clone();
 
-    const box = new THREE.BoxGeometry(1, 1, 1);
-    const ico = new THREE.IcosahedronGeometry(1, 1);
-    const cyl = new THREE.CylinderGeometry(1, 1, 1, 8);
-    const cone = new THREE.ConeGeometry(1, 1, 7);
-    const add = (geo: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0, ry = 0, rz = 0) => {
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
       const mesh = new THREE.Mesh(geo, m);
       mesh.position.set(x, y, z);
       mesh.scale.set(sx, sy, sz);
@@ -88,73 +64,84 @@ export class DevilModel {
       parent.add(mesh);
       return mesh;
     };
+    const ico0 = new THREE.IcosahedronGeometry(1, 0);
+    const spike = loft([{ y: 0, r: 1 }, { y: 1, r: 0 }], 4, { rot: Math.PI / 4 });
+    const dome = domeGeo(8, 3);
 
     this.root.add(this.body);
     this.body.position.y = 2.3;
-    // Goat legs: thigh forward, shin back, hoof.
+    // Goat legs: thigh forward to the knee, shin back to the hock, cannon, hoof.
     for (const [leg, sx] of [[this.legL, 1], [this.legR, -1]] as const) {
       leg.position.set(0.55 * sx, 0, 0);
       this.body.add(leg);
-      add(cyl, fur, leg, 0, -0.5, 0.25, 0.32, 1.1, 0.34, 0.5);
-      add(cyl, skinDark, leg, 0, -1.35, 0.2, 0.17, 0.95, 0.17, -0.45);
-      add(cyl, hoof, leg, 0, -2.18, 0.06, 0.2, 0.25, 0.24);
+      add(jitter(limbGeo([0.38, 0.36, 0.22], 1.0, 7), 0.04, 3 + sx), fur, leg, 0, 0.05, 0.05, 1, 1, 1, -0.45);
+      add(jitter(new THREE.IcosahedronGeometry(1, 0), 0.2, 8), fur, leg, 0, -0.88, 0.5, 0.26, 0.2, 0.26);
+      add(limbGeo([0.2, 0.16, 0.12], 1.0, 6), skinDark, leg, 0, -0.9, 0.48, 1, 1, 1, 0.5);
+      add(limbGeo([0.12, 0.11], 0.38, 6), skinDark, leg, 0, -1.78, 0.0);
+      add(loft([{ y: -2.3, rx: 0.2, rz: 0.27, z: 0.06 }, { y: -2.2, rx: 0.19, rz: 0.24, z: 0.04 }, { y: -2.12, rx: 0.14, rz: 0.15 }], 6), hoof, leg);
     }
-    add(ico, fur, this.body, 0, 0.0, 0, 0.8, 0.5, 0.55);
+    // Shaggy hips and a gold belt.
+    add(jitter(loft([{ y: -0.4, rx: 0.62, rz: 0.44 }, { y: -0.05, rx: 0.84, rz: 0.58 }, { y: 0.28, rx: 0.78, rz: 0.52 }], 9), 0.06, 12), fur, this.body);
     this.body.add(this.torso);
-    add(ico, skin, this.torso, 0, 0.8, 0, 0.95, 0.9, 0.62);
-    add(box, skin, this.torso, 0, 1.45, 0.05, 1.7, 0.8, 0.9);
-    add(ico, skinDark, this.torso, 0, 0.55, 0.32, 0.5, 0.45, 0.3);
-    add(box, gold, this.torso, 0, 0.28, 0, 1.2, 0.14, 0.7);
+    // A V-shaped giant's chest.
+    add(loft([
+      { y: 0.2, rx: 0.7, rz: 0.48 },
+      { y: 0.6, rx: 0.78, rz: 0.52, z: 0.04 },
+      { y: 1.1, rx: 1.0, rz: 0.62, z: 0.08 },
+      { y: 1.5, rx: 1.2, rz: 0.66, z: 0.06 },
+      { y: 1.82, rx: 1.08, rz: 0.56 },
+      { y: 2.02, rx: 0.5, rz: 0.38, z: 0.06 },
+    ], 8, { rot: Math.PI / 8 }), skin, this.torso);
+    add(loft([{ y: 0.2, rx: 0.73, rz: 0.51 }, { y: 0.36, rx: 0.75, rz: 0.52 }], 8, { rot: Math.PI / 8 }), gold, this.torso);
+    // Pectorals and a ridge of abdominals.
     for (const sx of [1, -1]) {
-      add(ico, skin, this.torso, 0.95 * sx, 1.7, 0, 0.42, 0.38, 0.42);
-      // Pectorals.
-      add(ico, skin, this.torso, 0.38 * sx, 1.4, 0.38, 0.42, 0.3, 0.2);
+      add(dome, skin, this.torso, 0.38 * sx, 1.38, 0.5, 0.44, 0.2, 0.34, Math.PI / 2 - 0.15, 0, 0);
+      for (let k = 0; k < 3; k++) add(dome, skinDark, this.torso, 0.17 * sx, 0.55 + k * 0.22, 0.45, 0.15, 0.08, 0.1, Math.PI / 2, 0, 0);
     }
-    // Head.
+    for (const sx of [1, -1]) add(dome, skin, this.torso, 0.98 * sx, 1.62, 0, 0.5, 0.42, 0.5, 0, 0, -0.3 * sx);
+    // Head: a goat skull with a long snout, jaw, goatee, ears and spiral horns.
     this.head.position.set(0, 2.05, 0.2);
     this.torso.add(this.head);
-    add(ico, skinDark, this.head, 0, 0.25, 0, 0.42, 0.45, 0.45);
-    add(box, skinDark, this.head, 0, 0.1, 0.42, 0.32, 0.28, 0.5, 0.25);
-    add(box, skinDark, this.head, 0, -0.1, 0.36, 0.26, 0.12, 0.4, 0.1);
-    add(cone, fur, this.head, 0, -0.38, 0.38, 0.12, 0.5, 0.12, Math.PI + 0.2);
+    add(loft([{ y: 0, rx: 0.3, rz: 0.32 }, { y: 0.25, rx: 0.42, rz: 0.43 }, { y: 0.5, rx: 0.34, rz: 0.37, z: -0.02 }, { y: 0.64, r: 0, z: -0.06 }], 8, { rot: Math.PI / 8 }), skinDark, this.head);
+    add(loft([{ y: 0, rx: 0.27, rz: 0.24 }, { y: 0.35, rx: 0.21, rz: 0.18 }, { y: 0.6, rx: 0.15, rz: 0.12 }, { y: 0.68, rx: 0.1, rz: 0.08 }], 6), skinDark, this.head, 0, 0.2, 0.15, 1, 1, 1, Math.PI / 2 + 0.35);
+    add(loft([{ y: 0, rx: 0.2, rz: 0.1 }, { y: 0.5, rx: 0.12, rz: 0.07 }], 6), skin, this.head, 0, 0.0, 0.18, 1, 1, 1, Math.PI / 2 + 0.75);
+    add(jitter(loft([{ y: -0.5, r: 0 }, { y: 0, rx: 0.12, rz: 0.1 }], 5), 0.03, 4), fur, this.head, 0, -0.25, 0.55, 1, 1, 1, 0.3);
     this.eyes = glowMat(0xffd040, 7);
     for (const sx of [1, -1]) {
-      add(ico, this.eyes, this.head, 0.17 * sx, 0.3, 0.38, 0.06, 0.045, 0.04);
-      // Ears.
-      add(cone, skinDark, this.head, 0.42 * sx, 0.3, 0, 0.08, 0.3, 0.05, 0, 0, -1.6 * sx);
-      // Horns: a rising spiral that curls back.
-      const pts: THREE.Vector3[] = [];
-      for (let k = 0; k <= 12; k++) {
-        const t = k / 12;
+      add(ico0, this.eyes, this.head, 0.19 * sx, 0.3, 0.37, 0.07, 0.045, 0.04, 0, 0.3 * sx, 0);
+      add(spike, skinDark, this.head, 0.38 * sx, 0.3, 0, 0.09, 0.32, 0.05, 0, 0, -1.7 * sx);
+      const pts: [number, number, number][] = [];
+      for (let k = 0; k <= 10; k++) {
+        const t = k / 10;
         const a = t * Math.PI * 1.35;
-        pts.push(new THREE.Vector3(sx * (0.25 + t * 0.9 + Math.sin(a) * 0.2), 0.5 + Math.sin(a) * 0.9, -Math.cos(a) * 0.5 + 0.4 - t * 0.2));
+        pts.push([sx * (0.25 + t * 0.9 + Math.sin(a) * 0.2), 0.5 + Math.sin(a) * 0.9, -Math.cos(a) * 0.5 + 0.4 - t * 0.2]);
       }
-      const geo = taperedTube(new THREE.CatmullRomCurve3(pts), 24, 0.17, 0.02);
-      const h = new THREE.Mesh(geo, horn);
-      h.castShadow = true;
-      this.head.add(h);
+      add(taperTube(curve(pts), 14, 0.17, 0.02, 6), horn, this.head);
     }
-    // Arms.
+    // Arms: bulging upper arm, forearm, iron shackle, fist with claws, broken chain.
+    const link = (() => {
+      const g = new THREE.TorusGeometry(0.1, 0.035, 3, 6).toNonIndexed();
+      g.computeVertexNormals();
+      return g;
+    })();
     for (const [arm, fore, sx] of [[this.armL, this.foreL, 1], [this.armR, this.foreR, -1]] as const) {
       arm.position.set(1.05 * sx, 1.7, 0);
       this.torso.add(arm);
-      add(cyl, skin, arm, 0, -0.5, 0, 0.24, 1.0, 0.24);
+      add(limbGeo([0.27, 0.31, 0.22], 1.0, 7), skin, arm);
       fore.position.y = -1.0;
       arm.add(fore);
-      add(cyl, skin, fore, 0, -0.5, 0, 0.21, 1.0, 0.21);
-      add(cyl, iron, fore, 0, -0.75, 0, 0.26, 0.3, 0.26);
-      add(ico, skinDark, fore, 0, -1.1, 0, 0.22, 0.2, 0.24);
-      for (let k = -1; k <= 1; k++) add(cone, horn, fore, k * 0.1, -1.3, 0.1, 0.04, 0.22, 0.04, 0.5);
-      // A broken chain hanging from the shackle.
-      const link = new THREE.TorusGeometry(0.1, 0.03, 4, 8);
-      for (let k = 0; k < 4; k++) add(link, iron, fore, 0, -0.95 - k * 0.17, -0.25 - k * 0.04, 1, 1, 1, 0, k % 2 ? Math.PI / 2 : 0, 0);
+      add(limbGeo([0.22, 0.26, 0.19], 1.0, 7), skin, fore);
+      add(loft([{ y: -0.9, r: 0.27 }, { y: -0.62, r: 0.29 }], 7), iron, fore);
+      add(loft([{ y: -0.32, rx: 0.2, rz: 0.18, z: 0.02 }, { y: -0.12, rx: 0.27, rz: 0.26 }, { y: 0.06, rx: 0.24, rz: 0.24 }, { y: 0.14, rx: 0.19, rz: 0.19 }], 6), skinDark, fore, 0, -1.1, 0);
+      for (let k = -1; k <= 1; k++) add(spike, horn, fore, k * 0.1, -1.36, 0.1, 0.04, 0.24, 0.04, Math.PI - 0.5, 0, 0);
+      for (let k = 0; k < 4; k++) add(link, iron, fore, 0, -0.95 - k * 0.17, -0.27 - k * 0.04, 1, 1, 1, 0, k % 2 ? Math.PI / 2 : 0, 0);
     }
     this.armL.rotation.z = 0.25;
     this.armR.rotation.z = -0.25;
     // Fire held in the left hand.
     this.hand.position.set(0, -1.25, 0.3);
     this.foreL.add(this.hand);
-    this.fireOrb = add(ico, glowMat(0xff6a1a, 4), this.hand, 0, 0, 0, 0.26, 0.26, 0.26);
+    this.fireOrb = add(new THREE.IcosahedronGeometry(1, 1), glowMat(0xff6a1a, 4), this.hand, 0, 0, 0, 0.26, 0.26, 0.26);
     this.orbGlow = glowSprite(0xff5a1a, 1.6, 2.2);
     this.hand.add(this.orbGlow);
     // Trident in the right hand.
@@ -162,11 +149,15 @@ export class DevilModel {
     tri.position.set(0, -1.2, 0);
     tri.rotation.x = 0.15;
     this.foreR.add(tri);
-    add(cyl, iron, tri, 0, 0.4, 0, 0.06, 4.2, 0.06);
-    add(box, gold, tri, 0, 2.5, 0, 0.7, 0.1, 0.1);
-    for (const x of [-0.32, 0, 0.32]) add(cone, gold, tri, x, 2.85, 0, 0.07, x ? 0.6 : 0.8, 0.07);
-    // Wings.
-    const wgeo = new THREE.ShapeGeometry(wingShape(), 6);
+    add(limbGeo([0.065, 0.06, 0.07], 4.2, 6), iron, tri, 0, 2.5, 0);
+    add(chamferBox(0.78, 0.12, 0.12, 0.03), gold, tri, 0, 2.5, 0);
+    for (const x of [-0.34, 0, 0.34]) {
+      const h = x ? 0.6 : 0.8;
+      add(loft([{ y: 0, rx: 0.06, rz: 0.04 }, { y: h * 0.75, rx: 0.05, rz: 0.035 }, { y: h, r: 0 }], 4), gold, tri, x, 2.55, 0);
+      add(spike, gold, tri, x + (x >= 0 ? 0.05 : -0.05), 2.55 + h * 0.62, 0, 0.04, 0.16, 0.03, 0, 0, x >= 0 ? 2.5 : -2.5);
+    }
+    // Wings: a faceted membrane between finger bones.
+    const wgeo = new THREE.ShapeGeometry(wingShape(), 2);
     for (const [wing, sx] of [[this.wingL, 1], [this.wingR, -1]] as const) {
       wing.position.set(0.4 * sx, 1.6, -0.45);
       this.torso.add(wing);
@@ -175,10 +166,9 @@ export class DevilModel {
       m.rotation.y = sx > 0 ? -0.5 : 0.5;
       m.castShadow = true;
       wing.add(m);
-      // Finger bones.
       for (const [x, y] of [[3.2, 2.2], [3.3, 0.4], [2.6, -0.8], [1.6, -1.5]]) {
-        const len = Math.hypot(x, y) * 1.25;
-        const b = add(cyl, skinDark, m, (x / 2), (y / 2), 0, 0.04 / 1.25, len / 1.25, 0.04 / 1.25, 0, 0, Math.atan2(y, x) - Math.PI / 2);
+        const len = Math.hypot(x, y);
+        const b = add(limbGeo([0.05, 0.035, 0.015], len, 5), skinDark, m, 0, 0, 0.01, 1, 1, 1, 0, 0, Math.atan2(y, x) + Math.PI / 2);
         b.castShadow = false;
       }
     }
