@@ -1,0 +1,2078 @@
+// Arcana Crypt: four floors of crypt, one arcana drawn (1 of 3) after each, then the Devil.
+// You start every run with no arcana, a sword and a torch.
+import * as THREE from 'three';
+import { Input } from '../input';
+import { CELL, Crypt, generateBossCrypt, generateCrypt } from '../gen/crypt';
+import { RNG, hashSeed, randomSeed } from '../gen/rng';
+import { CRYPT_LOOK, HELL_LOOK, Stage } from '../render/stage';
+import { Effects, Orb, Ring, additive, arcGeometry, floorPlane, glowSprite, hdr } from '../render/fx';
+import { Rig, animateWalk, buildBrute, buildCultist, buildGhoul, buildHero, buildSkeleton, initRig, setFlash } from '../render/models';
+import { DevilModel } from '../render/devil';
+import { Level } from '../render/level';
+import { TEX } from '../render/textures';
+import { Hud } from '../ui/hud';
+import { ALL_CARDS, CARDS, CardId, cardCanvas } from './cards';
+
+type State = 'title' | 'play' | 'choice' | 'dead' | 'fade' | 'ending';
+type Kind = 'skeleton' | 'ghoul' | 'cultist' | 'brute' | 'imp';
+
+const FLOORS = 4;
+const MAX_HP = 10;
+const SPEED = 6;
+const HERO_R = 0.4;
+const FLOOR_NAMES = ['The Ossuary', 'The Drowned Halls', 'The Bone Chapel', 'The Deep Vault'];
+const NUMERALS = ['I', 'II', 'III', 'IV'];
+
+interface Enemy {
+  kind: Kind;
+  rig: Rig;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  face: number;
+  hp: number;
+  max: number;
+  r: number;
+  speed: number;
+  state: 'idle' | 'chase' | 'windup' | 'attack' | 'recover' | 'dead';
+  t: number;
+  cd: number;
+  aggro: boolean;
+  phase: number;
+  flash: number;
+  burn: number;
+  slow: number;
+  suspend: number;
+  stun: number;
+  tx: number;
+  tz: number;
+  room: number;
+  hpBar: THREE.Group;
+  hpFill: THREE.Sprite;
+  rope: THREE.Mesh | null;
+  ring: Ring | null;
+  spikeCycle: number;
+  dead: number;
+  wheelHit: number;
+}
+
+interface Shot {
+  orb: Orb;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  life: number;
+  dmg: number;
+  hostile: boolean;
+  r: number;
+  target: Enemy | null;
+  speed: number;
+}
+
+interface Strike {
+  x: number;
+  z: number;
+  r: number;
+  delay: number;
+  ring: Ring;
+  kind: 'tower' | 'meteor';
+  orb: Orb | null;
+}
+
+interface Drop {
+  x: number;
+  z: number;
+  g: THREE.Group;
+  t: number;
+}
+
+interface Boss {
+  model: DevilModel;
+  x: number;
+  z: number;
+  face: number;
+  hp: number;
+  max: number;
+  phase2: boolean;
+  state: 'dormant' | 'rising' | 'idle' | 'windup' | 'act' | 'recover' | 'dying';
+  t: number;
+  pattern: 'fan' | 'stomp' | 'lane' | 'rain' | 'summon';
+  pose: number;
+  w: number;
+  count: number;
+  angle: number;
+  ring: Ring | null;
+  lane: THREE.Mesh | null;
+  order: number;
+  summonCd: number;
+  exposed: number;
+  flash: number;
+  wheelHit: number;
+}
+
+interface Wave {
+  x: number;
+  z: number;
+  r: number;
+  max: number;
+  mesh: THREE.Mesh;
+  hit: boolean;
+}
+
+const tmpV = new THREE.Vector3();
+
+function angleDiff(a: number, b: number): number {
+  let d = a - b;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+export class Game {
+  readonly stage: Stage;
+  readonly fx: Effects;
+  readonly hud: Hud;
+  readonly input: Input;
+  private hero: Rig;
+  state: State = 'title';
+  paused = false;
+  private runSeed = randomSeed();
+  floor = 1;
+  private crypt!: Crypt;
+  private level!: Level;
+  private enemies: Enemy[] = [];
+  private shots: Shot[] = [];
+  private strikes: Strike[] = [];
+  private drops: Drop[] = [];
+  private waves: Wave[] = [];
+  private boss: Boss | null = null;
+  private flow: Int32Array = new Int32Array(1);
+  private flowCell = -1;
+  private aim = new THREE.Vector3();
+  private time = 0;
+  private hitStop = 0;
+  private fade = 0;
+  private fadeDir = 0;
+  private fadeThen: (() => void) | null = null;
+  private altarOpen = false;
+  private kills = 0;
+  private last = performance.now();
+
+  // Player.
+  p = {
+    x: 0,
+    z: 0,
+    face: 0,
+    hp: MAX_HP,
+    iframes: 0,
+    dodgeT: 0,
+    dodgeCd: 0,
+    dx: 0,
+    dz: 0,
+    atkCd: 0,
+    combo: 0,
+    comboT: 0,
+    swingT: 1,
+    swingMirror: false,
+    walkPhase: 0,
+    moveAmt: 0,
+    leap: null as null | { sx: number; sz: number; tx: number; tz: number; t: number; dur: number },
+    dash: null as null | { dx: number; dz: number; t: number; dur: number; hit: Set<Enemy | Boss>; ghost: number },
+    wheel: 0,
+    wheelAngle: 0,
+    spikeCycle: -1,
+    lit: false,
+  };
+  cards: CardId[] = [];
+  /** Test hook: aim at a world point instead of the mouse. */
+  testAim: { x: number; z: number } | null = null;
+  private cds: number[] = [0, 0, 0, 0];
+  private wheelBlades: THREE.Group;
+  private heroLight = new THREE.Vector3();
+  private torchFlames: THREE.Sprite[] = [];
+
+  constructor(container: HTMLElement, hudRoot: HTMLElement) {
+    this.stage = new Stage(container);
+    this.fx = new Effects(this.stage.scene);
+    this.hud = new Hud(hudRoot);
+    this.input = new Input(container);
+    this.hero = buildHero();
+    initRig(this.hero);
+    this.stage.scene.add(this.hero.root);
+    // The torch sits inside the hero; self-shadowing from it would black the model out.
+    this.hero.root.traverse((o) => (o.castShadow = false));
+    // The torch flame itself.
+    const tip = this.hero.extra.torchTip;
+    const f1 = glowSprite(0xff8a3a, 1.6, 0.55, TEX.flame);
+    f1.center.set(0.5, 0.15);
+    const f2 = glowSprite(0xffe2a0, 1.8, 0.3, TEX.flame);
+    f2.center.set(0.5, 0.12);
+    const f3 = glowSprite(0xff8a3a, 0.22, 1.4);
+    f3.position.y = 0.15;
+    tip.add(f3, f1, f2);
+    this.torchFlames = [f1, f2];
+    this.wheelBlades = this.makeWheel();
+    this.stage.scene.add(this.wheelBlades);
+    this.startFloor(1);
+    this.showTitle();
+    requestAnimationFrame(() => this.frame());
+  }
+
+  // ---------------------------------------------------------------- flow
+
+  private showTitle(): void {
+    this.state = 'title';
+    this.hud.showOverlay(
+      `<h1>Arcana Crypt</h1><h2>Prototype 04 · a 3D descent</h2>
+       <p>You go down with a sword, a torch, and no arcana. Clear a floor and the altar offers three cards: keep one. Four floors down, the Devil waits.</p>
+       <p>Light the braziers as you pass. <b>In darkness, every hit hurts double.</b></p>
+       <div class="hud-keys"><b>WASD</b><span>move</span><b>Mouse</b><span>aim</span><b>Hold LMB</b><span>sword combo</span><b>Space</b><span>roll (untouchable)</span><b>Q E R F</b><span>your arcana, once drawn</span></div>`,
+      'Descend',
+      () => {
+        this.hud.hideOverlay();
+        this.state = 'play';
+        this.hud.announce(`Crypt ${NUMERALS[0]}`, FLOOR_NAMES[0]);
+      },
+    );
+  }
+
+  private newRun(): void {
+    this.runSeed = randomSeed();
+    this.cards = [];
+    this.cds = [0, 0, 0, 0];
+    this.p.hp = MAX_HP;
+    this.kills = 0;
+    for (let i = 0; i < 4; i++) this.hud.setSlot(i, null);
+    this.startFloor(1);
+    this.state = 'play';
+    this.hud.announce(`Crypt ${NUMERALS[0]}`, FLOOR_NAMES[0]);
+  }
+
+  private startFloor(n: number): void {
+    this.floor = n;
+    for (const e of this.enemies) this.removeEnemy(e);
+    this.enemies = [];
+    for (const s of this.shots) s.orb.destroy();
+    this.shots = [];
+    for (const s of this.strikes) {
+      this.fx.endRing(s.ring);
+      s.orb?.destroy();
+    }
+    this.strikes = [];
+    for (const d of this.drops) d.g.removeFromParent();
+    this.drops = [];
+    for (const w of this.waves) w.mesh.removeFromParent();
+    this.waves = [];
+    if (this.boss) {
+      this.boss.model.root.removeFromParent();
+      if (this.boss.ring) this.fx.endRing(this.boss.ring);
+      this.boss.lane?.removeFromParent();
+      this.boss = null;
+    }
+    this.fx.clear();
+    this.hud.clearFloaters();
+    this.hud.setBoss(null);
+    this.altarOpen = false;
+    this.p.leap = null;
+    this.p.dash = null;
+    this.p.wheel = 0;
+    this.p.dodgeT = 0;
+    const bossFloor = n > FLOORS;
+    const seed = hashSeed(this.runSeed, n);
+    this.crypt = bossFloor ? generateBossCrypt() : generateCrypt(seed, { rooms: 6 + n, cols: 44 + n * 2, rows: 40 + n * 2 });
+    this.level = this.stage.build(this.crypt, seed, bossFloor ? HELL_LOOK : CRYPT_LOOK);
+    const s = this.crypt.start;
+    this.p.x = s.x;
+    this.p.z = s.z;
+    this.p.face = Math.PI;
+    this.stage.snap(s.x, s.z);
+    this.flow = new Int32Array(this.crypt.cols * this.crypt.rows);
+    this.flowCell = -1;
+    // The start room's braziers are already burning.
+    for (const b of this.level.braziers) if (this.crypt.roomAt(b.x, b.z) === this.crypt.startRoom && !bossFloor) this.level.lightBrazier(b);
+    if (bossFloor) {
+      this.spawnBoss();
+      this.hud.setFloor('The Chamber Below', 'Where the chains end');
+      this.hud.setObjective('Enter the chamber');
+    } else {
+      this.spawnEnemies(seed);
+      this.hud.setFloor(`Crypt ${NUMERALS[n - 1]}`, FLOOR_NAMES[n - 1]);
+      this.updateObjective();
+    }
+    this.fade = 1;
+    this.fadeDir = -1;
+  }
+
+  private updateObjective(): void {
+    if (this.boss) return;
+    const left = this.enemies.filter((e) => e.state !== 'dead').length;
+    if (left > 0) this.hud.setObjective(`Slay the crypt's dead · ${left} left`);
+    else this.hud.setObjective(this.altarOpen ? 'Go to the altar and draw your arcana' : '');
+  }
+
+  private fadeTo(then: () => void): void {
+    this.state = 'fade';
+    this.fadeDir = 1;
+    this.fadeThen = then;
+  }
+
+  private openAltar(): void {
+    this.altarOpen = true;
+    this.level.activateAltar();
+    this.hud.announce('The altar wakes', 'Draw one arcana of three');
+    this.updateObjective();
+    const a = this.level.altar!;
+    this.fx.light(a.x, 3, a.z, 0xffd890, 60, 1.2, 20);
+  }
+
+  private offerCards(): void {
+    this.state = 'choice';
+    const rng = new RNG(hashSeed(this.runSeed, this.floor, 'cards'));
+    const pool = rng.shuffle(ALL_CARDS.filter((c) => !this.cards.includes(c)));
+    const offer = pool.slice(0, 3);
+    const next = this.floor + 1;
+    this.hud.showChoice(
+      offer,
+      'Draw an arcana',
+      next > FLOORS ? 'The last one before the Devil' : `It will be yours on ${this.cards.length === 0 ? 'Q' : ['Q', 'E', 'R', 'F'][this.cards.length]}`,
+      (id) => this.pick(id),
+    );
+  }
+
+  private pick(id: CardId): void {
+    if (this.state !== 'choice') return;
+    this.hud.hideChoice();
+    this.cards.push(id);
+    const slot = this.cards.length - 1;
+    this.cds[slot] = 0;
+    this.hud.setSlot(slot, id);
+    this.p.hp = Math.min(MAX_HP, this.p.hp + 4);
+    this.hud.message(`${CARDS[id].name} joins your hand · ${['Q', 'E', 'R', 'F'][slot]}: ${CARDS[id].skill} · +2 hearts`, 3);
+    const a = this.level.altar!;
+    this.fx.burst(a.x, 1.5, a.z, CARDS[id].hex, 60, 5, 5, 3);
+    this.fx.light(a.x, 2, a.z, CARDS[id].hex, 50, 0.8, 16);
+    this.state = 'play';
+    setTimeout(() => {
+      this.fadeTo(() => {
+        this.startFloor(this.floor + 1);
+        if (this.floor > FLOORS) this.hud.announce('The Chamber Below', 'Something breathes in the dark');
+        else this.hud.announce(`Crypt ${NUMERALS[this.floor - 1]}`, FLOOR_NAMES[this.floor - 1]);
+      });
+    }, 900);
+  }
+
+  private die(): void {
+    this.state = 'dead';
+    this.hero.root.rotation.x = -Math.PI / 2;
+    this.hero.root.position.y = 0.3;
+    this.hud.showOverlay(
+      `<h1>Your torch gutters out</h1><h2>${this.floor > FLOORS ? 'The Devil keeps you' : `Crypt ${NUMERALS[this.floor - 1]} · ${FLOOR_NAMES[this.floor - 1]}`}</h2>
+       <p>${this.kills} dead put back to rest · ${this.cards.length} arcana drawn</p>
+       <p>Every run starts with an empty hand.</p>`,
+      'Rise again',
+      () => {
+        this.hud.hideOverlay();
+        this.hero.root.rotation.x = 0;
+        this.hero.root.position.y = 0;
+        this.newRun();
+      },
+    );
+  }
+
+  private ending(): void {
+    this.state = 'ending';
+    const positions = ['The Root', 'The Path', 'The Trial', 'The Crown'];
+    const figs = this.cards
+      .map((id, i) => `<figure data-i="${i}"><div class="slot"></div><figcaption>${positions[i]} · ${CARDS[id].name}</figcaption><p>${CARDS[id].reading}</p></figure>`)
+      .join('');
+    this.hud.showOverlay(
+      `<h1>The Reading</h1><h2>The Devil falls. The cards you drew, in order:</h2><div class="hud-reading">${figs}</div>
+       <p>${this.kills} dead put back to rest.</p>`,
+      'Descend again',
+      () => {
+        this.hud.hideOverlay();
+        this.newRun();
+      },
+    );
+    document.querySelectorAll('.hud-reading figure').forEach((f) => {
+      const i = Number((f as HTMLElement).dataset.i);
+      f.querySelector('.slot')!.appendChild(cardCanvas(this.cards[i], 110, 181));
+    });
+  }
+
+  // ---------------------------------------------------------------- spawning
+
+  private spawnEnemies(seed: number): void {
+    const rng = new RNG(seed ^ 0xbeef);
+    const c = this.crypt;
+    const f = this.floor;
+    const mix: Kind[] = [];
+    const counts: Record<Kind, number> = {
+      skeleton: [6, 7, 7, 8][f - 1],
+      ghoul: [2, 3, 4, 5][f - 1],
+      cultist: [2, 3, 4, 5][f - 1],
+      brute: [0, 1, 2, 3][f - 1],
+      imp: 0,
+    };
+    for (const k of Object.keys(counts) as Kind[]) for (let i = 0; i < counts[k]; i++) mix.push(k);
+    rng.shuffle(mix);
+    const cells: number[] = [];
+    for (let i = 0; i < c.walk.length; i++) {
+      if (!c.walk[i] || c.roomOf[i] < 0 || c.roomOf[i] === c.startRoom) continue;
+      const p = c.cellCenter(i);
+      if (Math.hypot(p.x - c.start.x, p.z - c.start.z) < 14) continue;
+      if (!c.circleOpen(p.x, p.z, 0.8)) continue;
+      cells.push(i);
+    }
+    rng.shuffle(cells);
+    const placed: { x: number; z: number }[] = [];
+    for (const kind of mix) {
+      const i = cells.find((ci) => {
+        const p = c.cellCenter(ci);
+        return placed.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 3) && !this.level.solids.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < s.r + 1);
+      });
+      if (i === undefined) break;
+      const p = c.cellCenter(i);
+      placed.push(p);
+      this.addEnemy(kind, p.x, p.z);
+    }
+  }
+
+  private addEnemy(kind: Kind, x: number, z: number, aggro = false): Enemy {
+    const rig =
+      kind === 'skeleton' ? buildSkeleton(Math.floor(Math.random() * 4)) : kind === 'ghoul' ? buildGhoul() : kind === 'imp' ? buildGhoul(true) : kind === 'cultist' ? buildCultist() : buildBrute();
+    initRig(rig);
+    const stats: Record<Kind, [number, number, number]> = {
+      skeleton: [34, 3.3, 0.45],
+      ghoul: [22, 5.0, 0.42],
+      cultist: [26, 2.6, 0.45],
+      brute: [120, 2.1, 0.75],
+      imp: [16, 5.5, 0.35],
+    };
+    const [hp0, speed, r] = stats[kind];
+    const hp = Math.round(hp0 * (1 + 0.12 * (Math.min(this.floor, FLOORS) - 1)));
+    rig.root.position.set(x, 0, z);
+    this.stage.scene.add(rig.root);
+    // Health bar: two billboards.
+    const hpBar = new THREE.Group();
+    const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x000000, opacity: 0.7, transparent: true, depthTest: false }));
+    bg.scale.set(1.0, 0.1, 1);
+    const fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: hdr(0xd8302a, 1.4), depthTest: false }));
+    fill.center.set(0, 0.5);
+    fill.position.x = -0.48;
+    fill.scale.set(0.96, 0.06, 1);
+    bg.renderOrder = fill.renderOrder = 10;
+    hpBar.add(bg, fill);
+    hpBar.visible = false;
+    this.stage.scene.add(hpBar);
+    const e: Enemy = {
+      kind, rig, x, z, vx: 0, vz: 0, face: Math.random() * Math.PI * 2, hp, max: hp, r, speed,
+      state: aggro ? 'chase' : 'idle', t: 0, cd: 1 + Math.random(), aggro, phase: Math.random() * 6,
+      flash: 0, burn: 0, slow: 0, suspend: 0, stun: 0, tx: 0, tz: 0, room: this.crypt.roomAt(x, z),
+      hpBar, hpFill: fill, rope: null, ring: null, spikeCycle: -1, dead: 0, wheelHit: 0,
+    };
+    this.enemies.push(e);
+    return e;
+  }
+
+  private removeEnemy(e: Enemy): void {
+    e.rig.root.removeFromParent();
+    e.hpBar.removeFromParent();
+    if (e.ring) this.fx.endRing(e.ring);
+    for (const m of e.rig.mats) m.dispose();
+  }
+
+  private spawnBoss(): void {
+    const h = this.crypt.rooms[0];
+    const model = new DevilModel();
+    model.root.position.set(h.cx, -7, h.cz - 2);
+    this.stage.scene.add(model.root);
+    this.boss = {
+      model, x: h.cx, z: h.cz - 2, face: 0, hp: 1300, max: 1300, phase2: false, state: 'dormant', t: 0,
+      pattern: 'fan', pose: 0, w: 0, count: 0, angle: 0, ring: null, lane: null, order: 0, summonCd: 0, exposed: 0, flash: 0, wheelHit: 0,
+    };
+  }
+
+  // ---------------------------------------------------------------- main loop
+
+  private frame(): void {
+    requestAnimationFrame(() => this.frame());
+    const now = performance.now();
+    const dt = Math.min(1 / 30, (now - this.last) / 1000);
+    this.last = now;
+    if (this.paused) return;
+    this.step(dt);
+    this.stage.render(dt);
+  }
+
+  /** Test hook: advance n fixed steps, then render once. */
+  sim(n: number): void {
+    for (let i = 0; i < n; i++) this.step(1 / 60);
+    this.stage.render(1 / 60);
+  }
+
+  private step(dt: number): void {
+    this.time += dt;
+    const inp = this.input;
+    // Fades.
+    if (this.fadeDir !== 0) {
+      this.fade = Math.max(0, Math.min(1, this.fade + this.fadeDir * dt * 2.2));
+      if (this.fadeDir > 0 && this.fade >= 1) {
+        this.fadeDir = 0;
+        const f = this.fadeThen;
+        this.fadeThen = null;
+        f?.();
+        if (this.state === 'fade') this.state = 'play';
+      } else if (this.fadeDir < 0 && this.fade <= 0) this.fadeDir = 0;
+    }
+    this.stage.post.grade.uniforms.fade.value = this.fade;
+
+    if (this.state === 'choice') {
+      for (let k = 0; k < 3; k++) if (inp.wasPressed(String(k + 1))) {
+        const cards = document.querySelectorAll('.hud-choice-card');
+        (cards[k] as HTMLElement | undefined)?.click();
+      }
+    }
+
+    let simDt = dt;
+    if (this.hitStop > 0) {
+      this.hitStop -= dt;
+      simDt = dt * 0.08;
+    }
+    if (this.state === 'play') {
+      this.updatePlayer(simDt);
+      this.updateCards(simDt);
+    } else if (this.state === 'title') {
+      this.idleHero(dt);
+    }
+    if (this.state === 'play' || this.state === 'fade' || this.state === 'choice' || this.state === 'dead' || this.state === 'ending') {
+      this.updateEnemies(this.state === 'play' ? simDt : simDt * (this.state === 'dead' ? 1 : 0));
+      if (this.state === 'play' || this.state === 'dead') {
+        this.updateShots(simDt);
+        this.updateStrikes(simDt);
+        this.updateWaves(simDt);
+        this.updateBoss(simDt);
+      } else if (this.boss?.state === 'dying') this.updateBoss(simDt);
+    }
+    this.updateDrops(dt);
+    this.updateSpikes(simDt);
+    this.updateWheel(simDt);
+    this.fx.update(simDt);
+
+    // Camera and lights.
+    const p = this.p;
+    let fxp = p.x + Math.max(-2.5, Math.min(2.5, (this.aim.x - p.x) * 0.18));
+    let fzp = p.z + Math.max(-2, Math.min(2, (this.aim.z - p.z) * 0.18));
+    const b = this.boss;
+    this.stage.zoom = 1;
+    if (b && b.state !== 'dormant') {
+      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      this.stage.zoom = 1.6;
+      if (d < 22) {
+        fxp += (b.x - p.x) * 0.3;
+        fzp += (b.z - p.z) * 0.3;
+      }
+    }
+    this.hero.extra.torchTip.getWorldPosition(this.heroLight);
+    // The light sits above the flame, so it spreads instead of blowing out the hero.
+    this.heroLight.set((this.heroLight.x + p.x) / 2, 2.9 + this.hero.root.position.y, (this.heroLight.z + p.z) / 2);
+    for (const [k, f] of this.torchFlames.entries()) {
+      const base = k ? 0.3 : 0.55;
+      const q = 1 + Math.sin(this.time * 14 + k) * 0.08 + Math.sin(this.time * 31) * 0.05;
+      f.scale.set(base * (2 - q) * 0.6, base * q, 1);
+    }
+    this.stage.update(dt, fxp, fzp, this.heroLight, tmpV.set(p.x, 0, p.z));
+    this.stage.post.grade.uniforms.hurt.value = Math.max(0, p.iframes - 0.4) * 0.8 + (p.hp <= 2 ? 0.2 + Math.sin(this.time * 5) * 0.08 : 0);
+    this.stage.post.grade.uniforms.flash.value *= Math.exp(-dt * 10);
+
+    // HUD.
+    this.hud.setHearts(Math.max(0, p.hp), MAX_HP);
+    this.hud.setLit(p.lit);
+    for (let i = 0; i < 4; i++) {
+      const id = this.cards[i];
+      this.hud.setCooldown(i, id ? this.cds[i] / CARDS[id].cd : 0, this.cds[i]);
+    }
+    this.hud.setDodge(p.dodgeCd <= 0);
+    if (this.altarOpen && this.level.altar) {
+      const s = this.toScreen(tmpV.set(this.level.altar.x, 1, this.level.altar.z));
+      this.hud.setArrow(s.x, s.y);
+    } else this.hud.setArrow(null);
+    if (b && b.state !== 'dormant') this.hud.setBoss('XV · The Devil', b.hp / b.max, b.phase2);
+    this.hud.update(dt);
+    inp.endFrame();
+  }
+
+  private toScreen(v: THREE.Vector3): { x: number; y: number } {
+    const q = v.clone().project(this.stage.camera);
+    return { x: (q.x * 0.5 + 0.5) * window.innerWidth, y: (-q.y * 0.5 + 0.5) * window.innerHeight };
+  }
+
+  private floater(x: number, y: number, z: number, text: string, color: string, big = false): void {
+    const s = this.toScreen(tmpV.set(x, y, z));
+    this.hud.floater(s.x, s.y, text, color, big);
+  }
+
+  // ---------------------------------------------------------------- player
+
+  private moveCircle(x: number, z: number, dx: number, dz: number, r: number): [number, number] {
+    const c = this.crypt;
+    let nx = x + dx;
+    if (!c.circleOpen(nx, z, r)) nx = x;
+    let nz = z + dz;
+    if (!c.circleOpen(nx, nz, r)) nz = z;
+    for (const s of this.level.solids) {
+      const ddx = nx - s.x;
+      const ddz = nz - s.z;
+      const d = Math.hypot(ddx, ddz);
+      const min = s.r + r;
+      if (d < min && d > 1e-4) {
+        const px = s.x + (ddx / d) * min;
+        const pz = s.z + (ddz / d) * min;
+        if (c.circleOpen(px, pz, r)) {
+          nx = px;
+          nz = pz;
+        }
+      }
+    }
+    for (const b of this.level.breakables) {
+      if (!b.alive) continue;
+      const ddx = nx - b.x;
+      const ddz = nz - b.z;
+      const d = Math.hypot(ddx, ddz);
+      const min = b.r + r;
+      if (d < min && d > 1e-4) {
+        const px = b.x + (ddx / d) * min;
+        const pz = b.z + (ddz / d) * min;
+        if (c.circleOpen(px, pz, r)) {
+          nx = px;
+          nz = pz;
+        }
+      }
+    }
+    return [nx, nz];
+  }
+
+  private idleHero(dt: number): void {
+    const h = this.hero;
+    h.root.position.set(this.p.x, 0, this.p.z);
+    h.root.rotation.y = this.p.face;
+    animateWalk(h, this.time * 2, 0, this.time);
+    this.poseTorch(dt);
+  }
+
+  private poseTorch(_dt: number): void {
+    const h = this.hero;
+    h.armL.rotation.x = -0.75 + Math.sin(this.time * 2) * 0.04;
+    h.armL.rotation.z = 0.25;
+    h.foreL.rotation.x = -0.9;
+  }
+
+  private isLit(x: number, z: number): boolean {
+    // Once the Devil wakes, his fire lights the whole chamber.
+    if (this.boss && this.boss.state !== 'dormant') return true;
+    for (const l of this.level.lights) {
+      if (!l.lit || l.intensity <= 0) continue;
+      const d = Math.hypot(l.pos.x - x, l.pos.z - z);
+      if (d < l.distance * 0.45) return true;
+    }
+    return false;
+  }
+
+  private updatePlayer(dt: number): void {
+    const p = this.p;
+    const inp = this.input;
+    const h = this.hero;
+    if (this.testAim) this.aim.set(this.testAim.x, 0, this.testAim.z);
+    else this.stage.groundAt(inp.mouseX, inp.mouseY, this.aim);
+    p.iframes = Math.max(0, p.iframes - dt);
+    p.dodgeCd = Math.max(0, p.dodgeCd - dt);
+    p.atkCd = Math.max(0, p.atkCd - dt);
+    p.comboT = Math.max(0, p.comboT - dt);
+    if (p.comboT <= 0) p.combo = 0;
+    p.swingT += dt;
+    p.lit = this.isLit(p.x, p.z);
+
+    let mx = 0;
+    let mz = 0;
+    if (inp.isDown('w') || inp.isDown('arrowup')) mz -= 1;
+    if (inp.isDown('s') || inp.isDown('arrowdown')) mz += 1;
+    if (inp.isDown('a') || inp.isDown('arrowleft')) mx -= 1;
+    if (inp.isDown('d') || inp.isDown('arrowright')) mx += 1;
+    const ml = Math.hypot(mx, mz);
+    if (ml > 0) {
+      mx /= ml;
+      mz /= ml;
+    }
+    const aimA = Math.atan2(this.aim.x - p.x, this.aim.z - p.z);
+
+    let rootY = 0;
+    h.body.rotation.x = 0;
+    if (p.leap) {
+      const L = p.leap;
+      L.t += dt;
+      const k = Math.min(1, L.t / L.dur);
+      p.x = L.sx + (L.tx - L.sx) * k;
+      p.z = L.sz + (L.tz - L.sz) * k;
+      rootY = Math.sin(k * Math.PI) * 2.8;
+      h.legL.rotation.x = -1.2;
+      h.legR.rotation.x = -0.6;
+      h.armR.rotation.x = -2.6 + k * 2.4;
+      if (k >= 1) {
+        p.leap = null;
+        this.strengthLand();
+      }
+    } else if (p.dash) {
+      const D = p.dash;
+      D.t += dt;
+      const sp = 38;
+      const [nx, nz] = this.moveCircle(p.x, p.z, D.dx * sp * dt, D.dz * sp * dt, HERO_R);
+      p.x = nx;
+      p.z = nz;
+      D.ghost -= dt;
+      if (D.ghost <= 0) {
+        D.ghost = 0.03;
+        this.fx.ghost(h.root, 0xb080ff);
+      }
+      for (const e of this.enemies) {
+        if (e.state === 'dead' || D.hit.has(e)) continue;
+        if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + 1.2) {
+          D.hit.add(e);
+          if (e.hp < e.max * 0.3) {
+            this.damageEnemy(e, e.hp + 1, D.dx, D.dz, 0xb080ff, 'REAPED');
+          } else this.damageEnemy(e, 30, D.dx, D.dz, 0xb080ff);
+        }
+      }
+      const b = this.boss;
+      if (b && this.bossTargetable() && !D.hit.has(b) && Math.hypot(b.x - p.x, b.z - p.z) < 2.6) {
+        D.hit.add(b);
+        this.damageBoss(30, 0xb080ff);
+      }
+      if (D.t >= D.dur) p.dash = null;
+    } else if (p.dodgeT > 0) {
+      p.dodgeT -= dt;
+      const [nx, nz] = this.moveCircle(p.x, p.z, p.dx * 13 * dt, p.dz * 13 * dt, HERO_R);
+      p.x = nx;
+      p.z = nz;
+      const k = 1 - p.dodgeT / 0.3;
+      h.body.rotation.x = k * Math.PI * 2;
+      rootY = -Math.sin(k * Math.PI) * 0.35;
+      h.root.rotation.y = Math.atan2(p.dx, p.dz);
+      if (Math.random() < 0.5) this.fx.burst(p.x, 0.1, p.z, 0x8a7a6a, 1, 1, 0.5, 0.6);
+    } else {
+      // Walk.
+      const attacking = p.swingT < 0.22;
+      const sp = SPEED * (attacking ? 0.45 : 1);
+      const [nx, nz] = this.moveCircle(p.x, p.z, mx * sp * dt, mz * sp * dt, HERO_R);
+      p.moveAmt += ((ml > 0 ? 1 : 0) - p.moveAmt) * Math.min(1, dt * 12);
+      p.walkPhase += dt * 11 * p.moveAmt;
+      p.x = nx;
+      p.z = nz;
+      p.face = aimA;
+      // Dodge.
+      if ((inp.wasPressed(' ') || inp.wasPressed('shift')) && p.dodgeCd <= 0) {
+        p.dx = ml > 0 ? mx : Math.sin(aimA);
+        p.dz = ml > 0 ? mz : Math.cos(aimA);
+        p.dodgeT = 0.3;
+        p.dodgeCd = 0.75;
+        p.swingT = 1;
+      }
+      // Sword.
+      if ((inp.mouseDown || inp.wasClicked()) && p.atkCd <= 0 && !this.hud.overlayOpen) this.swing(aimA);
+    }
+
+    h.root.position.set(p.x, rootY, p.z);
+    if (p.dodgeT <= 0) h.root.rotation.y = p.face;
+    if (p.dodgeT <= 0 && !p.leap) {
+      animateWalk(h, p.walkPhase, p.moveAmt, this.time);
+      // Swing pose over the walk.
+      const s = p.swingT;
+      if (s < 0.3) {
+        const k = Math.min(1, s / 0.12);
+        const heavy = !!h.root.userData.heavy;
+        if (heavy) {
+          h.armR.rotation.x = -2.9 + k * 2.6;
+          h.foreR.rotation.x = -0.2;
+          h.torso.rotation.x = k * 0.3;
+          h.torso.rotation.y = 0;
+        } else {
+          const dir = p.swingMirror ? -1 : 1;
+          h.armR.rotation.x = -1.3;
+          h.foreR.rotation.x = -0.5;
+          h.armR.rotation.z = 0;
+          h.torso.rotation.y = dir * (0.9 - k * 1.8);
+          h.torso.rotation.x = 0.1;
+        }
+      } else {
+        h.torso.rotation.y *= 0.8;
+        h.torso.rotation.x *= 0.8;
+        h.foreR.rotation.x = -0.3;
+      }
+      this.poseTorch(dt);
+    }
+    // Brazier lighting by torch.
+    for (const b of this.level.braziers) {
+      if (!b.lit && Math.hypot(b.x - p.x, b.z - p.z) < 2.0) {
+        this.level.lightBrazier(b);
+        this.fx.burst(b.x, 1.4, b.z, 0xff8a3a, 30, 3, 4, 3);
+        this.fx.light(b.x, 2, b.z, 0xff8a3a, 40, 0.6, 14);
+        this.hud.message('Brazier lit · you are safer in its light', 1.6);
+      }
+    }
+    // Pickups.
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const d = this.drops[i];
+      if (Math.hypot(d.x - p.x, d.z - p.z) < 1.1 && p.hp < MAX_HP) {
+        p.hp = Math.min(MAX_HP, p.hp + 2);
+        this.fx.burst(d.x, 0.8, d.z, 0xff4a4a, 20, 2, 3, 3);
+        this.floater(d.x, 1.5, d.z, '+1 ♥', '#ff7a7a');
+        d.g.removeFromParent();
+        this.drops.splice(i, 1);
+      }
+    }
+    // Altar.
+    if (this.altarOpen && this.level.altar && Math.hypot(this.level.altar.x - p.x, this.level.altar.z - p.z) < 1.8) {
+      this.altarOpen = false;
+      this.hud.setArrow(null);
+      this.offerCards();
+    }
+    // Boss body pushes the hero out.
+    const b = this.boss;
+    if (b && (b.state !== 'dormant' && b.state !== 'dying')) {
+      const d = Math.hypot(p.x - b.x, p.z - b.z);
+      if (d < 2.0 && d > 1e-3) {
+        const [nx, nz] = this.moveCircle(p.x, p.z, ((p.x - b.x) / d) * (2.0 - d), ((p.z - b.z) / d) * (2.0 - d), HERO_R);
+        p.x = nx;
+        p.z = nz;
+      }
+    }
+    if (b && b.state === 'dormant' && p.z < (18 + 8.5) * CELL) this.wakeBoss();
+  }
+
+  private swing(aimA: number): void {
+    const p = this.p;
+    const h = this.hero;
+    const heavy = p.combo === 2;
+    const range = heavy ? 2.8 : 2.3;
+    const arc = heavy ? 2.9 : 2.2;
+    const dmg = heavy ? 20 : 12;
+    p.atkCd = heavy ? 0.45 : 0.28;
+    p.swingT = 0;
+    p.swingMirror = p.combo === 1;
+    h.root.userData.heavy = heavy;
+    p.combo = (p.combo + 1) % 3;
+    p.comboT = 0.9;
+    // Small lunge.
+    const [nx, nz] = this.moveCircle(p.x, p.z, Math.sin(aimA) * 0.25, Math.cos(aimA) * 0.25, HERO_R);
+    p.x = nx;
+    p.z = nz;
+    this.fx.slash(p.x, 1.0, p.z, aimA, range, arc / 2, heavy ? 0xffd090 : 0xdde6ff, p.swingMirror, heavy ? 1.1 : 0.8);
+    let hit = false;
+    for (const e of this.enemies) {
+      if (e.state === 'dead') continue;
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      if (d > range + e.r) continue;
+      const a = Math.atan2(e.x - p.x, e.z - p.z);
+      if (Math.abs(angleDiff(a, aimA)) > arc / 2 && d > e.r + 0.5) continue;
+      this.damageEnemy(e, dmg, Math.sin(aimA), Math.cos(aimA), heavy ? 0xffd090 : 0xffffff, undefined, heavy);
+      hit = true;
+    }
+    const b = this.boss;
+    if (b && this.bossTargetable()) {
+      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      const a = Math.atan2(b.x - p.x, b.z - p.z);
+      if (d < range + 1.7 && Math.abs(angleDiff(a, aimA)) < arc / 2 + 0.3) {
+        this.damageBoss(dmg, 0xffffff);
+        hit = true;
+      }
+    }
+    for (const br of this.level.breakables) {
+      if (!br.alive) continue;
+      const d = Math.hypot(br.x - p.x, br.z - p.z);
+      const a = Math.atan2(br.x - p.x, br.z - p.z);
+      if (d < range + br.r && Math.abs(angleDiff(a, aimA)) < arc / 2) this.breakProp(br);
+    }
+    if (hit) {
+      this.hitStop = heavy ? 0.07 : 0.045;
+      this.stage.addShake(heavy ? 0.35 : 0.18);
+    }
+  }
+
+  private breakProp(br: Level['breakables'][number]): void {
+    br.alive = false;
+    br.obj.removeFromParent();
+    this.fx.burst(br.x, 0.5, br.z, 0x8a5a30, 26, 4, 3, 0.8);
+    this.fx.burst(br.x, 0.5, br.z, 0xffc080, 6, 3, 3, 1.5);
+    if (Math.random() < 0.3) this.dropHeart(br.x, br.z);
+  }
+
+  private dropHeart(x: number, z: number): void {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), new THREE.MeshBasicMaterial({ color: hdr(0xff2a2a, 3) }));
+    m.position.y = 0.6;
+    g.add(m, glowSprite(0xff2a2a, 1.2, 1.4));
+    (g.children[1] as THREE.Sprite).position.y = 0.6;
+    const fl = new THREE.Mesh(floorPlane, additive(hdr(0xff2a2a, 0.8), TEX.glow, 0.7));
+    fl.scale.set(1.6, 1, 1.6);
+    fl.position.y = 0.03;
+    g.add(fl);
+    g.position.set(x, 0, z);
+    this.stage.scene.add(g);
+    this.drops.push({ x, z, g, t: Math.random() * 6 });
+  }
+
+  private updateDrops(dt: number): void {
+    for (const d of this.drops) {
+      d.t += dt;
+      d.g.children[0].position.y = 0.6 + Math.sin(d.t * 3) * 0.12;
+      d.g.children[0].rotation.y += dt * 2;
+      d.g.children[1].position.y = d.g.children[0].position.y;
+    }
+  }
+
+  hurtPlayer(n: number, fx: number, fz: number): void {
+    const p = this.p;
+    if (this.state !== 'play') return;
+    if (p.iframes > 0 || p.dodgeT > 0 || p.leap || p.dash) return;
+    const dark = !p.lit;
+    const dmg = dark ? n * 2 : n;
+    p.hp -= dmg;
+    p.iframes = 0.9;
+    this.stage.addShake(0.5);
+    this.stage.post.grade.uniforms.flash.value = 0.03;
+    const d = Math.hypot(p.x - fx, p.z - fz) || 1;
+    const [nx, nz] = this.moveCircle(p.x, p.z, ((p.x - fx) / d) * 0.6, ((p.z - fz) / d) * 0.6, HERO_R);
+    p.x = nx;
+    p.z = nz;
+    setFlash(this.hero, 1, 0xff2020);
+    setTimeout(() => setFlash(this.hero, 0), 90);
+    this.fx.burst(p.x, 1.1, p.z, 0xff2a2a, 16, 3, 2, 2);
+    this.floater(p.x, 2.2, p.z, dark ? `-${dmg / 2} ♥ darkness` : `-${dmg / 2} ♥`, '#ff5a5a', dark);
+    if (p.hp <= 0) this.die();
+  }
+
+  // ---------------------------------------------------------------- cards
+
+  private updateCards(dt: number): void {
+    const keys = ['q', 'e', 'r', 'f'];
+    for (let i = 0; i < 4; i++) {
+      this.cds[i] = Math.max(0, this.cds[i] - dt);
+      const id = this.cards[i];
+      if (!id) {
+        if (this.input.wasPressed(keys[i])) this.hud.message('No arcana in that slot yet · clear the floor and visit the altar', 1.6);
+        continue;
+      }
+      if (this.input.wasPressed(keys[i]) && this.cds[i] <= 0 && !this.p.leap && !this.p.dash) {
+        this.cast(id);
+        this.cds[i] = CARDS[id].cd;
+      }
+    }
+  }
+
+  private cast(id: CardId): void {
+    const p = this.p;
+    const aimA = Math.atan2(this.aim.x - p.x, this.aim.z - p.z);
+    const ax = Math.sin(aimA);
+    const az = Math.cos(aimA);
+    const clampTarget = (max: number): [number, number] => {
+      let tx = this.aim.x;
+      let tz = this.aim.z;
+      const d = Math.hypot(tx - p.x, tz - p.z);
+      if (d > max) {
+        tx = p.x + ((tx - p.x) / d) * max;
+        tz = p.z + ((tz - p.z) / d) * max;
+      }
+      if (!this.crypt.isOpen(tx, tz)) {
+        // Walk back toward the hero until on floor.
+        for (let k = 1; k <= 20; k++) {
+          const t = 1 - k / 20;
+          const x = p.x + (tx - p.x) * t;
+          const z = p.z + (tz - p.z) * t;
+          if (this.crypt.circleOpen(x, z, HERO_R)) return [x, z];
+        }
+        return [p.x, p.z];
+      }
+      return [tx, tz];
+    };
+    const col = CARDS[id].hex;
+    this.fx.burst(p.x, 1.5, p.z, col, 14, 2, 2, 2.5);
+    switch (id) {
+      case 'tower': {
+        const [tx, tz] = clampTarget(12);
+        this.strikes.push({ x: tx, z: tz, r: 3.2, delay: 0.45, ring: this.fx.ring(tx, tz, 3.2, 0x9fc0ff), kind: 'tower', orb: null });
+        break;
+      }
+      case 'star': {
+        const targets = this.enemies.filter((e) => e.state !== 'dead').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+        for (let k = 0; k < 5; k++) {
+          const a = aimA + (k - 2) * 0.45;
+          const orb = new Orb(this.stage.scene, 0xffe08a, 0.1, 1.3, TEX.star);
+          const t = targets.length ? targets[k % targets.length] : null;
+          this.shots.push({ orb, x: p.x, z: p.z, vx: Math.sin(a) * 8, vz: Math.cos(a) * 8, life: 2.6, dmg: 16, hostile: false, r: 0.5, target: t, speed: 13 });
+        }
+        break;
+      }
+      case 'death': {
+        p.dash = { dx: ax, dz: az, t: 0, dur: 0.24, hit: new Set(), ghost: 0 };
+        p.iframes = Math.max(p.iframes, 0.3);
+        this.fx.slash(p.x, 1, p.z, aimA, 2.5, 1.2, 0xb080ff, false, 1.2);
+        break;
+      }
+      case 'sun': {
+        this.fx.shock(p.x, p.z, 6, 0xffb040, 0.5);
+        this.fx.shock(p.x, p.z, 4, 0xffe0a0, 0.35);
+        this.fx.light(p.x, 2.5, p.z, 0xffc060, 120, 0.7, 20);
+        this.fx.burst(p.x, 1, p.z, 0xffc060, 80, 8, 3, 3);
+        this.stage.post.grade.uniforms.flash.value = 0.25;
+        this.stage.addShake(0.4);
+        for (const e of this.enemies) {
+          if (e.state === 'dead') continue;
+          const d = Math.hypot(e.x - p.x, e.z - p.z);
+          if (d < 5.8 + e.r) {
+            e.burn = 4;
+            this.damageEnemy(e, 28, (e.x - p.x) / (d || 1), (e.z - p.z) / (d || 1), 0xffb040, undefined, true, 7);
+          }
+        }
+        const b = this.boss;
+        if (b && this.bossTargetable() && Math.hypot(b.x - p.x, b.z - p.z) < 7.5) this.damageBoss(28, 0xffb040);
+        for (const br of this.level.braziers) if (!br.lit && Math.hypot(br.x - p.x, br.z - p.z) < 8) this.level.lightBrazier(br);
+        for (const br of this.level.breakables) if (br.alive && Math.hypot(br.x - p.x, br.z - p.z) < 5.8) this.breakProp(br);
+        break;
+      }
+      case 'moon': {
+        const mat = additive(hdr(0x9ad0ff, 2.4), TEX.glow);
+        const mesh = new THREE.Mesh(arcGeometry(1.0, 2.2, 1.15), mat);
+        mesh.position.set(p.x, 0.9, p.z);
+        mesh.rotation.y = aimA;
+        const hitSet = new Set<Enemy | Boss>();
+        let x = p.x;
+        let z = p.z;
+        this.fx.add(mesh, 1.0, (k, dt) => {
+          x += ax * 15 * dt;
+          z += az * 15 * dt;
+          mesh.position.set(x, 0.9, z);
+          mat.opacity = Math.min(1, k * 3);
+          if (Math.random() < 0.7) this.fx.burst(x + ax * 1.5, 0.6, z + az * 1.5, 0x9ad0ff, 1, 1, 1, 2.5, 0);
+          for (const e of this.enemies) {
+            if (e.state === 'dead' || hitSet.has(e)) continue;
+            if (Math.hypot(e.x - (x + ax * 1.6), e.z - (z + az * 1.6)) < 2.0 + e.r) {
+              hitSet.add(e);
+              e.slow = 3;
+              this.damageEnemy(e, 24, ax, az, 0x9ad0ff);
+            }
+          }
+          const b = this.boss;
+          if (b && this.bossTargetable() && !hitSet.has(b) && Math.hypot(b.x - x, b.z - z) < 3) {
+            hitSet.add(b);
+            this.damageBoss(24, 0x9ad0ff);
+          }
+        });
+        this.fx.light(p.x, 1.5, p.z, 0x9ad0ff, 30, 0.4, 10);
+        break;
+      }
+      case 'strength': {
+        const [tx, tz] = clampTarget(8.5);
+        p.leap = { sx: p.x, sz: p.z, tx, tz, t: 0, dur: 0.5 };
+        const r = this.fx.ring(tx, tz, 3.6, 0xff9a60, 0.5);
+        setTimeout(() => this.fx.endRing(r), 500);
+        break;
+      }
+      case 'hanged': {
+        this.fx.shock(p.x, p.z, 7, 0x70f0d8, 0.5);
+        this.fx.light(p.x, 2, p.z, 0x70f0d8, 50, 0.6, 14);
+        for (const e of this.enemies) {
+          if (e.state === 'dead') continue;
+          if (Math.hypot(e.x - p.x, e.z - p.z) < 7) {
+            e.suspend = 3;
+            if (e.ring) {
+              this.fx.endRing(e.ring);
+              e.ring = null;
+            }
+            e.state = 'recover';
+            e.t = 0;
+            if (!e.rope) {
+              e.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 6, 4), additive(hdr(0x70f0d8, 2), null, 0.8));
+              e.rope.position.y = e.rig.height + 3;
+              e.rig.root.add(e.rope);
+            }
+            this.fx.burst(e.x, 1, e.z, 0x70f0d8, 12, 1.5, 2, 2.5, 0);
+          }
+        }
+        const b = this.boss;
+        if (b && this.bossTargetable() && Math.hypot(b.x - p.x, b.z - p.z) < 9) {
+          b.exposed = 3;
+          this.floater(b.x, 5.5, b.z, 'EXPOSED', '#70f0d8', true);
+        }
+        break;
+      }
+      case 'wheel': {
+        p.wheel = 5;
+        this.fx.shock(p.x, p.z, 2.6, 0xf2b134, 0.4);
+        break;
+      }
+    }
+  }
+
+  private makeWheel(): THREE.Group {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: hdr(0xf2b134, 2.5) });
+    for (let k = 0; k < 3; k++) {
+      const arm = new THREE.Group();
+      arm.rotation.y = (k / 3) * Math.PI * 2;
+      const blade = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), mat);
+      blade.scale.set(0.12, 0.05, 0.6);
+      blade.position.set(2.4, 0, 0);
+      blade.rotation.y = 0.5;
+      arm.add(blade);
+      const gs = glowSprite(0xf2b134, 0.8, 1.6);
+      gs.position.copy(blade.position);
+      arm.add(gs);
+      g.add(arm);
+    }
+    g.visible = false;
+    return g;
+  }
+
+  private updateWheel(dt: number): void {
+    const p = this.p;
+    const g = this.wheelBlades;
+    g.visible = p.wheel > 0;
+    if (p.wheel <= 0) return;
+    p.wheel -= dt;
+    p.wheelAngle += dt * 7;
+    g.position.set(p.x, 1.0, p.z);
+    g.rotation.y = p.wheelAngle;
+    g.children.forEach((arm) => ((arm.children[0] as THREE.Mesh).rotation.x += dt * 20));
+    for (let k = 0; k < 3; k++) {
+      const a = p.wheelAngle + (k / 3) * Math.PI * 2;
+      // Arm rotation about y maps local +x to (cos a, -sin a).
+      const bx = p.x + Math.cos(a) * 2.4;
+      const bz = p.z - Math.sin(a) * 2.4;
+      if (Math.random() < 0.4) this.fx.burst(bx, 1, bz, 0xf2b134, 1, 0.5, 0.5, 2, 0);
+      for (const e of this.enemies) {
+        if (e.state === 'dead' || this.time < e.wheelHit) continue;
+        if (Math.hypot(e.x - bx, e.z - bz) < e.r + 0.7) {
+          e.wheelHit = this.time + 0.3;
+          this.damageEnemy(e, 9, Math.cos(a + Math.PI / 2), -Math.sin(a + Math.PI / 2), 0xf2b134);
+        }
+      }
+      const b = this.boss;
+      if (b && this.bossTargetable() && this.time >= b.wheelHit && Math.hypot(b.x - bx, b.z - bz) < 2.2) {
+        b.wheelHit = this.time + 0.3;
+        this.damageBoss(9, 0xf2b134);
+      }
+    }
+  }
+
+  private strengthLand(): void {
+    const p = this.p;
+    this.fx.shock(p.x, p.z, 4, 0xff9a60, 0.45);
+    this.fx.shock(p.x, p.z, 2.5, 0xffd0a0, 0.3);
+    this.fx.scorch(p.x, p.z, 2.4);
+    this.fx.burst(p.x, 0.2, p.z, 0xc0a080, 60, 7, 3, 0.9);
+    this.fx.burst(p.x, 0.2, p.z, 0xff9a60, 30, 6, 4, 2.5);
+    this.fx.light(p.x, 1.5, p.z, 0xff9a60, 50, 0.4, 12);
+    this.stage.addShake(0.8);
+    this.hitStop = 0.08;
+    for (const e of this.enemies) {
+      if (e.state === 'dead') continue;
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      if (d < 3.8 + e.r) {
+        e.stun = 1.3;
+        this.damageEnemy(e, 38, (e.x - p.x) / (d || 1), (e.z - p.z) / (d || 1), 0xff9a60, undefined, true, 9);
+      }
+    }
+    const b = this.boss;
+    if (b && this.bossTargetable() && Math.hypot(b.x - p.x, b.z - p.z) < 5.5) this.damageBoss(38, 0xff9a60);
+    for (const br of this.level.breakables) if (br.alive && Math.hypot(br.x - p.x, br.z - p.z) < 3.8) this.breakProp(br);
+  }
+
+  // ---------------------------------------------------------------- enemies
+
+  private damageEnemy(e: Enemy, dmg: number, kx: number, kz: number, color: number, label?: string, heavy = false, knock = 4): void {
+    if (e.state === 'dead') return;
+    if (e.suspend > 0) dmg = Math.round(dmg * 1.5);
+    e.hp -= dmg;
+    e.flash = 0.12;
+    e.aggro = true;
+    this.alertRoom(e);
+    const poise = e.kind === 'brute' ? 0.2 : 1;
+    e.vx += kx * knock * poise;
+    e.vz += kz * knock * poise;
+    if (heavy && e.kind !== 'brute' && e.state === 'windup') {
+      e.state = 'recover';
+      e.t = 0;
+      if (e.ring) {
+        this.fx.endRing(e.ring);
+        e.ring = null;
+      }
+    }
+    const c = '#' + new THREE.Color(color).getHexString();
+    this.floater(e.x, e.rig.height + 0.4, e.z, label ?? String(dmg), label ? c : color === 0xffffff ? '#f3ead8' : c, heavy || !!label);
+    this.fx.burst(e.x, 1.0, e.z, e.kind === 'skeleton' || e.kind === 'brute' ? 0xd8ccb0 : 0x8a1a10, 8, 3, 2, e.kind === 'skeleton' || e.kind === 'brute' ? 0.9 : 1.2);
+    this.fx.burst(e.x, 1.0, e.z, color, 5, 3, 2, 2.5);
+    if (e.hp <= 0) this.killEnemy(e);
+  }
+
+  private killEnemy(e: Enemy): void {
+    e.state = 'dead';
+    e.dead = 0;
+    e.hpBar.visible = false;
+    this.kills++;
+    if (e.ring) {
+      this.fx.endRing(e.ring);
+      e.ring = null;
+    }
+    if (e.rope) {
+      e.rope.removeFromParent();
+      e.rope = null;
+    }
+    const bony = e.kind === 'skeleton' || e.kind === 'brute';
+    this.fx.burst(e.x, 0.8, e.z, bony ? 0xd8ccb0 : 0x6a1a10, 30, 4, 3, 0.9);
+    this.fx.burst(e.x, 1.2, e.z, bony ? 0x9ac0ff : 0xff6a2a, 10, 2, 3, 2.5, 2);
+    if (Math.random() < 0.12) this.dropHeart(e.x, e.z);
+    if (!this.boss) {
+      this.updateObjective();
+      if (this.enemies.every((q) => q.state === 'dead')) this.openAltar();
+    }
+  }
+
+  private alertRoom(src: Enemy): void {
+    for (const e of this.enemies) {
+      if (e.aggro || e.state === 'dead') continue;
+      if ((src.room >= 0 && e.room === src.room) || Math.hypot(e.x - src.x, e.z - src.z) < 7) {
+        e.aggro = true;
+        if (e.state === 'idle') e.state = 'chase';
+      }
+    }
+  }
+
+  private updateFlow(): void {
+    const c = this.crypt;
+    const cell = c.cellIndex(this.p.x, this.p.z);
+    if (cell === this.flowCell || !c.walk[cell]) return;
+    this.flowCell = cell;
+    c.bfs(cell, this.flow);
+  }
+
+  /** Direction toward the hero: straight if in sight, else down the flow field. */
+  private pathDir(e: Enemy): [number, number] {
+    const p = this.p;
+    const c = this.crypt;
+    const d = Math.hypot(p.x - e.x, p.z - e.z);
+    if (d < 9 && c.lineOfSight(e.x, e.z, p.x, p.z)) return [(p.x - e.x) / (d || 1), (p.z - e.z) / (d || 1)];
+    const i = c.cellIndex(e.x, e.z);
+    let best = this.flow[i] < 0 ? 1e9 : this.flow[i];
+    let bi = -1;
+    const cx = i % c.cols;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const j = i + dy * c.cols + dx;
+      if (cx + dx < 0 || cx + dx >= c.cols) continue;
+      if (!c.walk[j] || this.flow[j] < 0) continue;
+      if (dx && dy && (!c.walk[i + dx] || !c.walk[i + dy * c.cols])) continue;
+      if (this.flow[j] < best) {
+        best = this.flow[j];
+        bi = j;
+      }
+    }
+    if (bi < 0) return [(p.x - e.x) / (d || 1), (p.z - e.z) / (d || 1)];
+    const t = c.cellCenter(bi);
+    const dd = Math.hypot(t.x - e.x, t.z - e.z) || 1;
+    return [(t.x - e.x) / dd, (t.z - e.z) / dd];
+  }
+
+  private updateEnemies(dt: number): void {
+    if (dt <= 0) {
+      for (const e of this.enemies) this.poseEnemy(e, 0);
+      return;
+    }
+    this.updateFlow();
+    const p = this.p;
+    const c = this.crypt;
+    for (const e of this.enemies) {
+      e.flash = Math.max(0, e.flash - dt);
+      setFlash(e.rig, e.flash > 0 ? e.flash / 0.12 : e.burn > 0 && Math.sin(this.time * 20) > 0.6 ? 0.3 : 0, e.flash > 0 ? 0xffffff : 0xff6a10);
+      if (e.state === 'dead') {
+        e.dead += dt;
+        this.poseEnemy(e, dt);
+        continue;
+      }
+      // Status.
+      if (e.burn > 0) {
+        e.burn -= dt;
+        if (Math.random() < dt * 10) this.fx.burst(e.x, 1, e.z, 0xff7a20, 1, 0.5, 2, 2.5, -1);
+        e.hp -= 5 * dt;
+        if (e.hp <= 0) {
+          this.killEnemy(e);
+          continue;
+        }
+      }
+      e.slow = Math.max(0, e.slow - dt);
+      e.stun = Math.max(0, e.stun - dt);
+      if (e.suspend > 0) {
+        e.suspend -= dt;
+        if (e.suspend <= 0 && e.rope) {
+          e.rope.removeFromParent();
+          e.rope = null;
+        }
+      }
+      // Knockback.
+      if (Math.abs(e.vx) + Math.abs(e.vz) > 0.01) {
+        const [nx, nz] = this.moveCircle(e.x, e.z, e.vx * dt, e.vz * dt, e.r);
+        e.x = nx;
+        e.z = nz;
+        const k = Math.exp(-dt * 9);
+        e.vx *= k;
+        e.vz *= k;
+      }
+      const dist = Math.hypot(p.x - e.x, p.z - e.z);
+      const toP = Math.atan2(p.x - e.x, p.z - e.z);
+      if (!e.aggro && (dist < 4 || (dist < 11 && c.lineOfSight(e.x, e.z, p.x, p.z)))) {
+        e.aggro = true;
+        e.state = 'chase';
+        this.alertRoom(e);
+      }
+      const frozen = e.stun > 0 || e.suspend > 0;
+      if (!frozen) this.think(e, dt, dist, toP);
+      // Separation.
+      for (const o of this.enemies) {
+        if (o === e || o.state === 'dead') continue;
+        const dx = e.x - o.x;
+        const dz = e.z - o.z;
+        const d = Math.hypot(dx, dz);
+        const min = e.r + o.r;
+        if (d < min && d > 1e-3) {
+          const push = (min - d) * 0.5;
+          const [nx, nz] = this.moveCircle(e.x, e.z, (dx / d) * push, (dz / d) * push, e.r);
+          e.x = nx;
+          e.z = nz;
+        }
+      }
+      if (dist < e.r + HERO_R && dist > 1e-3) {
+        const push = e.r + HERO_R - dist;
+        const [nx, nz] = this.moveCircle(e.x, e.z, (-(p.x - e.x) / dist) * push, (-(p.z - e.z) / dist) * push, e.r);
+        e.x = nx;
+        e.z = nz;
+      }
+      this.poseEnemy(e, dt);
+    }
+    // Clear out long-dead bodies.
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (e.state === 'dead' && e.dead > 3 && this.boss) {
+        this.removeEnemy(e);
+        this.enemies.splice(i, 1);
+      }
+    }
+  }
+
+  private think(e: Enemy, dt: number, dist: number, toP: number): void {
+    const slowK = e.slow > 0 ? 0.45 : 1;
+    e.t += dt * slowK;
+    e.cd -= dt * slowK;
+    const turn = (target: number, rate: number) => {
+      e.face += angleDiff(target, e.face) * Math.min(1, dt * rate);
+    };
+    const walk = (dx: number, dz: number, sp: number) => {
+      const [nx, nz] = this.moveCircle(e.x, e.z, dx * sp * dt * slowK, dz * sp * dt * slowK, e.r);
+      e.x = nx;
+      e.z = nz;
+      e.phase += dt * sp * 2.6 * slowK;
+    };
+    if (!e.aggro) {
+      turn(e.face + Math.sin(this.time * 0.5 + e.phase) * 0.2, 1);
+      return;
+    }
+    const p = this.p;
+    switch (e.kind) {
+      case 'skeleton':
+      case 'brute': {
+        const brute = e.kind === 'brute';
+        const reach = brute ? 2.6 : 1.8;
+        if (e.state === 'chase' || e.state === 'idle') {
+          const [dx, dz] = this.pathDir(e);
+          turn(Math.atan2(dx, dz), 8);
+          if (dist > reach - 0.3) walk(dx, dz, e.speed);
+          if (dist < reach && e.cd <= 0) {
+            e.state = 'windup';
+            e.t = 0;
+            if (brute) {
+              e.tx = e.x + Math.sin(e.face) * 1.6;
+              e.tz = e.z + Math.cos(e.face) * 1.6;
+              e.ring = this.fx.ring(e.tx, e.tz, 2.6, 0xff3a1a);
+            }
+          }
+        } else if (e.state === 'windup') {
+          if (!brute) turn(toP, 4);
+          const wind = brute ? 1.0 : 0.5;
+          if (e.ring) e.ring.mat.opacity = 0.3 + (e.t / wind) * 0.7;
+          if (e.t >= wind) {
+            e.state = 'attack';
+            e.t = 0;
+            if (brute) {
+              if (e.ring) this.fx.endRing(e.ring);
+              e.ring = null;
+              this.fx.shock(e.tx, e.tz, 2.8, 0xff5a2a);
+              this.fx.burst(e.tx, 0.2, e.tz, 0xa09080, 40, 6, 3, 0.8);
+              this.fx.scorch(e.tx, e.tz, 1.6);
+              this.stage.addShake(0.5);
+              if (Math.hypot(p.x - e.tx, p.z - e.tz) < 2.8) this.hurtPlayer(2, e.tx, e.tz);
+            } else {
+              this.fx.slash(e.x, 1.0, e.z, e.face, 1.9, 0.9, 0xff6a4a, false, 0.6);
+              if (dist < 2.1 && Math.abs(angleDiff(toP, e.face)) < 1.0) this.hurtPlayer(1, e.x, e.z);
+            }
+          }
+        } else if (e.state === 'attack') {
+          if (e.t > 0.15) {
+            e.state = 'recover';
+            e.t = 0;
+          }
+        } else if (e.state === 'recover') {
+          if (e.t > (brute ? 1.1 : 0.6)) {
+            e.state = 'chase';
+            e.cd = brute ? 1.4 : 0.6 + Math.random() * 0.5;
+          }
+        }
+        break;
+      }
+      case 'ghoul':
+      case 'imp': {
+        if (e.state === 'chase' || e.state === 'idle') {
+          const [dx, dz] = this.pathDir(e);
+          turn(Math.atan2(dx, dz), 10);
+          walk(dx, dz, e.speed);
+          if (dist < 5 && e.cd <= 0 && this.crypt.lineOfSight(e.x, e.z, p.x, p.z)) {
+            e.state = 'windup';
+            e.t = 0;
+          }
+        } else if (e.state === 'windup') {
+          turn(toP, 10);
+          if (e.t >= 0.4) {
+            e.state = 'attack';
+            e.t = 0;
+            e.tx = Math.sin(e.face);
+            e.tz = Math.cos(e.face);
+          }
+        } else if (e.state === 'attack') {
+          const [nx, nz] = this.moveCircle(e.x, e.z, e.tx * 13 * dt, e.tz * 13 * dt, e.r);
+          e.x = nx;
+          e.z = nz;
+          if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + HERO_R + 0.3) {
+            this.hurtPlayer(1, e.x, e.z);
+            e.state = 'recover';
+            e.t = 0;
+          }
+          if (e.t > 0.32) {
+            e.state = 'recover';
+            e.t = 0;
+          }
+        } else if (e.state === 'recover') {
+          if (e.t > 0.8) {
+            e.state = 'chase';
+            e.cd = 1.2 + Math.random() * 0.8;
+          }
+        }
+        break;
+      }
+      case 'cultist': {
+        const sees = this.crypt.lineOfSight(e.x, e.z, p.x, p.z);
+        if (e.state === 'chase' || e.state === 'idle') {
+          turn(toP, 6);
+          if (dist > 9 || !sees) {
+            const [dx, dz] = this.pathDir(e);
+            walk(dx, dz, e.speed);
+          } else if (dist < 5.5) {
+            walk(-Math.sin(toP), -Math.cos(toP), e.speed * 0.9);
+          } else {
+            const side = Math.sin(this.time * 0.7 + e.phase) > 0 ? 1 : -1;
+            walk(Math.cos(toP) * side, -Math.sin(toP) * side, e.speed * 0.4);
+          }
+          if (sees && dist < 12 && e.cd <= 0) {
+            e.state = 'windup';
+            e.t = 0;
+          }
+        } else if (e.state === 'windup') {
+          turn(toP, 6);
+          if (e.t >= 0.75) {
+            e.state = 'recover';
+            e.t = 0;
+            e.cd = 2.6 + Math.random();
+            for (let k = -1; k <= 1; k++) {
+              const a = e.face + k * 0.28;
+              const orb = new Orb(this.stage.scene, 0xff6a1a, 0.15, 1.2);
+              this.shots.push({ orb, x: e.x + Math.sin(a) * 0.6, z: e.z + Math.cos(a) * 0.6, vx: Math.sin(a) * 7.5, vz: Math.cos(a) * 7.5, life: 2.5, dmg: 1, hostile: true, r: 0.35, target: null, speed: 7.5 });
+            }
+            this.fx.light(e.x, 1.5, e.z, 0xff6a1a, 20, 0.3, 8);
+          }
+        } else if (e.state === 'recover') {
+          if (e.t > 0.6) e.state = 'chase';
+        }
+        break;
+      }
+    }
+  }
+
+  private poseEnemy(e: Enemy, dt: number): void {
+    const r = e.rig;
+    r.root.position.set(e.x, 0, e.z);
+    r.root.rotation.y = e.face;
+    if (e.state === 'dead') {
+      const k = Math.min(1, e.dead / 0.35);
+      r.root.rotation.x = -k * Math.PI * 0.5;
+      r.root.position.y = Math.max(-1.2, -Math.max(0, e.dead - 1.6) * 0.8) + k * 0.15;
+      r.shadow.visible = false;
+      if (e.dead > 3.2) r.root.visible = false;
+      return;
+    }
+    const t = this.time;
+    const moving = e.state === 'chase' && e.aggro ? 1 : 0;
+    animateWalk(r, e.phase, moving, t + e.phase);
+    r.torso.rotation.x = r.torso.userData.baseRX ?? 0;
+    r.armR.rotation.z = 0;
+    const w = e.state === 'windup' ? e.t : 0;
+    switch (e.kind) {
+      case 'skeleton':
+        if (e.state === 'windup') {
+          r.armR.rotation.x = -Math.min(1, w / 0.5) * 2.6;
+          r.foreR.rotation.x = -0.4;
+        } else if (e.state === 'attack') {
+          r.armR.rotation.x = -0.2;
+          r.foreR.rotation.x = -0.6;
+        } else r.foreR.rotation.x = -0.5;
+        break;
+      case 'brute':
+        if (e.state === 'windup') {
+          const k = Math.min(1, w / 1.0);
+          r.armR.rotation.x = -k * 3.0;
+          r.armL.rotation.x = -k * 2.6;
+          r.torso.rotation.x = -k * 0.25;
+        } else if (e.state === 'attack' || (e.state === 'recover' && e.t < 0.4)) {
+          r.armR.rotation.x = -0.5;
+          r.armL.rotation.x = -0.4;
+          r.torso.rotation.x = 0.35;
+        }
+        r.foreR.rotation.x = -0.3;
+        break;
+      case 'ghoul':
+      case 'imp':
+        if (e.state === 'windup') {
+          r.body.position.y = r.body.userData.baseY - 0.2;
+          r.armL.rotation.x = r.armR.rotation.x = 0.8;
+        } else if (e.state === 'attack') {
+          r.armL.rotation.x = r.armR.rotation.x = -1.8;
+          r.body.position.y = r.body.userData.baseY + 0.2;
+        } else {
+          r.armL.rotation.x = -0.4 + Math.sin(e.phase) * 0.5;
+          r.armR.rotation.x = -0.4 - Math.sin(e.phase) * 0.5;
+        }
+        break;
+      case 'cultist': {
+        r.body.position.y = r.body.userData.baseY + 0.12 + Math.sin(t * 2 + e.phase) * 0.08;
+        r.legL.rotation.x = r.legR.rotation.x = 0;
+        const k = e.state === 'windup' ? Math.min(1, w / 0.75) : 0;
+        r.armL.rotation.x = r.armR.rotation.x = -0.9 - k * 1.5;
+        r.armL.rotation.z = 0.3;
+        r.armR.rotation.z = -0.3;
+        r.foreL.rotation.x = r.foreR.rotation.x = -0.6;
+        r.extra.orb.scale.setScalar(0.09 * (1 + k * 1.8) * (1 + Math.sin(t * 18) * 0.06));
+        break;
+      }
+    }
+    if (e.stun > 0) r.head.rotation.z = Math.sin(t * 12) * 0.3;
+    else r.head.rotation.z = 0;
+    if (e.suspend > 0) {
+      r.root.position.y = 0.7 + Math.sin(t * 2 + e.phase) * 0.1;
+      r.root.rotation.z = Math.sin(t * 1.3 + e.phase) * 0.15;
+      r.shadow.position.y = -0.69;
+    } else {
+      r.root.rotation.z = 0;
+      r.shadow.position.y = 0.015;
+    }
+    // Health bar.
+    e.hpBar.visible = e.hp < e.max;
+    e.hpBar.position.set(e.x, e.rig.height * (e.kind === 'imp' ? 0.8 : 1) + 0.45 + r.root.position.y, e.z);
+    e.hpFill.scale.x = 0.96 * Math.max(0, e.hp / e.max);
+    void dt;
+  }
+
+  // ---------------------------------------------------------------- projectiles, strikes, traps
+
+  private updateShots(dt: number): void {
+    const p = this.p;
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const s = this.shots[i];
+      s.life -= dt;
+      if (!s.hostile) {
+        if (!s.target || s.target.state === 'dead') {
+          s.target = this.enemies.filter((e) => e.state !== 'dead').sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0] ?? null;
+        }
+        const b = this.boss;
+        let tx: number | null = null;
+        let tz = 0;
+        if (s.target) {
+          tx = s.target.x;
+          tz = s.target.z;
+        } else if (b && this.bossTargetable()) {
+          tx = b.x;
+          tz = b.z;
+        }
+        if (tx !== null) {
+          const d = Math.hypot(tx - s.x, tz - s.z) || 1;
+          s.vx += ((tx - s.x) / d) * 40 * dt;
+          s.vz += ((tz - s.z) / d) * 40 * dt;
+          const v = Math.hypot(s.vx, s.vz);
+          if (v > s.speed) {
+            s.vx *= s.speed / v;
+            s.vz *= s.speed / v;
+          }
+        }
+      }
+      s.x += s.vx * dt;
+      s.z += s.vz * dt;
+      s.orb.set(s.x, s.z, this.time * 6);
+      if (Math.random() < 0.6) this.fx.burst(s.x, s.orb.height, s.z, s.hostile ? 0xff6a1a : 0xffe08a, 1, 0.4, 0.3, 2, 0);
+      let gone = s.life <= 0 || !this.crypt.isOpen(s.x, s.z);
+      if (!gone && s.hostile) {
+        if (Math.hypot(p.x - s.x, p.z - s.z) < s.r + HERO_R) {
+          this.hurtPlayer(s.dmg, s.x - s.vx * 0.05, s.z - s.vz * 0.05);
+          gone = true;
+        }
+      } else if (!gone) {
+        for (const e of this.enemies) {
+          if (e.state === 'dead') continue;
+          if (Math.hypot(e.x - s.x, e.z - s.z) < s.r + e.r) {
+            this.damageEnemy(e, s.dmg, s.vx / s.speed, s.vz / s.speed, 0xffe08a);
+            gone = true;
+            break;
+          }
+        }
+        const b = this.boss;
+        if (!gone && b && this.bossTargetable() && Math.hypot(b.x - s.x, b.z - s.z) < 1.8) {
+          this.damageBoss(s.dmg, 0xffe08a);
+          gone = true;
+        }
+      }
+      if (gone) {
+        this.fx.burst(s.x, s.orb.height, s.z, s.hostile ? 0xff6a1a : 0xffe08a, 12, 3, 2, 2.5);
+        s.orb.destroy();
+        this.shots.splice(i, 1);
+      }
+    }
+  }
+
+  private updateStrikes(dt: number): void {
+    const p = this.p;
+    for (let i = this.strikes.length - 1; i >= 0; i--) {
+      const s = this.strikes[i];
+      s.delay -= dt;
+      s.ring.mat.opacity = 0.5 + Math.sin(this.time * 20) * 0.2;
+      if (s.orb) {
+        const h = Math.max(0, s.delay * 12);
+        s.orb.group.position.y = h;
+      }
+      if (s.delay > 0) continue;
+      this.fx.endRing(s.ring);
+      s.orb?.destroy();
+      if (s.kind === 'tower') {
+        this.fx.lightning(s.x, s.z);
+        this.fx.shock(s.x, s.z, s.r, 0x9fc0ff);
+        this.fx.scorch(s.x, s.z, s.r * 0.7);
+        this.stage.addShake(0.5);
+        this.stage.post.grade.uniforms.flash.value = 0.12;
+        for (const e of this.enemies) {
+          if (e.state === 'dead') continue;
+          const d = Math.hypot(e.x - s.x, e.z - s.z);
+          if (d < s.r + e.r) {
+            e.stun = Math.max(e.stun, 0.7);
+            this.damageEnemy(e, 45, (e.x - s.x) / (d || 1), (e.z - s.z) / (d || 1), 0x9fc0ff, undefined, true, 5);
+          }
+        }
+        const b = this.boss;
+        if (b && this.bossTargetable() && Math.hypot(b.x - s.x, b.z - s.z) < s.r + 1.6) this.damageBoss(45, 0x9fc0ff);
+        for (const br of this.level.braziers) if (!br.lit && Math.hypot(br.x - s.x, br.z - s.z) < s.r + 0.5) this.level.lightBrazier(br);
+        for (const br of this.level.breakables) if (br.alive && Math.hypot(br.x - s.x, br.z - s.z) < s.r) this.breakProp(br);
+      } else {
+        this.fx.shock(s.x, s.z, s.r, 0xff5a1a);
+        this.fx.burst(s.x, 0.3, s.z, 0xff6a1a, 30, 5, 4, 3);
+        this.fx.scorch(s.x, s.z, s.r * 0.8);
+        this.fx.light(s.x, 1.5, s.z, 0xff5a1a, 40, 0.4, 10);
+        this.stage.addShake(0.25);
+        if (Math.hypot(p.x - s.x, p.z - s.z) < s.r + HERO_R * 0.5) this.hurtPlayer(1, s.x, s.z);
+      }
+      this.strikes.splice(i, 1);
+    }
+  }
+
+  private updateWaves(dt: number): void {
+    const p = this.p;
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i];
+      w.r += 8 * dt;
+      w.mesh.scale.set(w.r * 2.1, 1, w.r * 2.1);
+      (w.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (w.max - w.r) / 3);
+      const d = Math.hypot(p.x - w.x, p.z - w.z);
+      if (!w.hit && Math.abs(d - w.r) < 0.55) {
+        if (p.dodgeT <= 0 && !p.leap && !p.dash && p.iframes <= 0) {
+          w.hit = true;
+          this.hurtPlayer(1, w.x, w.z);
+        }
+      }
+      if (w.r >= w.max) {
+        w.mesh.removeFromParent();
+        (w.mesh.material as THREE.Material).dispose();
+        this.waves.splice(i, 1);
+      }
+    }
+  }
+
+  private updateSpikes(dt: number): void {
+    const p = this.p;
+    for (const s of this.level.spikes) {
+      s.t += dt;
+      const period = 3.2;
+      const cyc = Math.floor(s.t / period);
+      const k = s.t % period;
+      let y = -0.6;
+      let glow = 0;
+      if (k > 2.0 && k < 2.6) {
+        y = -0.5;
+        glow = (k - 2.0) / 0.6;
+      } else if (k >= 2.6) {
+        y = k < 2.7 ? -0.5 + ((k - 2.6) / 0.1) * 0.5 : 0;
+        glow = 0.3;
+        if (k >= 2.65) {
+          const inside = (x: number, z: number) => Math.abs(x - s.x) < 1.0 && Math.abs(z - s.z) < 1.0;
+          if (inside(p.x, p.z) && p.spikeCycle !== cyc + s.x * 1000) {
+            p.spikeCycle = cyc + s.x * 1000;
+            this.hurtPlayer(1, s.x, s.z);
+          }
+          for (const e of this.enemies) {
+            if (e.state === 'dead' || !inside(e.x, e.z) || e.spikeCycle === cyc + s.x * 1000) continue;
+            e.spikeCycle = cyc + s.x * 1000;
+            this.damageEnemy(e, 15, 0, 0, 0xff5a3a);
+          }
+        }
+      }
+      s.spikes.position.y = y;
+      (s.glow.material as THREE.MeshBasicMaterial).opacity = glow;
+    }
+  }
+
+  // ---------------------------------------------------------------- boss
+
+  private bossTargetable(): boolean {
+    const b = this.boss;
+    return !!b && b.state !== 'dormant' && b.state !== 'rising' && b.state !== 'dying';
+  }
+
+  private wakeBoss(): void {
+    const b = this.boss!;
+    b.state = 'rising';
+    b.t = 0;
+    this.hud.setObjective('Defeat the Devil');
+    this.hud.announce('XV · The Devil', 'The chains were never locked');
+    this.stage.addShake(0.6);
+    this.level.braziers.forEach((br, i) => {
+      setTimeout(() => {
+        this.level.lightBrazier(br);
+        this.fx.burst(br.x, 1.4, br.z, 0xff5a2a, 30, 3, 4, 3);
+      }, 250 * i);
+    });
+  }
+
+  private damageBoss(dmg: number, color: number): void {
+    const b = this.boss!;
+    if (b.exposed > 0) dmg = Math.round(dmg * 1.5);
+    b.hp -= dmg;
+    b.flash = 0.1;
+    const c = '#' + new THREE.Color(color).getHexString();
+    this.floater(b.x + (Math.random() - 0.5) * 1.5, 5, b.z, String(dmg), color === 0xffffff ? '#f3ead8' : c, dmg >= 30);
+    this.fx.burst(b.x, 2.5, b.z, 0x8a1a10, 8, 3, 2, 1.2);
+    if (!b.phase2 && b.hp <= b.max / 2) {
+      b.phase2 = true;
+      b.state = 'windup';
+      b.pattern = 'summon';
+      b.t = 0;
+      if (b.ring) this.fx.endRing(b.ring);
+      b.ring = null;
+      b.lane?.removeFromParent();
+      b.lane = null;
+      this.hud.announce('The Devil unfurls', 'His crown catches fire');
+    }
+    if (b.hp <= 0) {
+      b.hp = 0;
+      b.state = 'dying';
+      b.t = 0;
+      if (b.ring) this.fx.endRing(b.ring);
+      b.ring = null;
+      b.lane?.removeFromParent();
+      b.lane = null;
+      for (const e of this.enemies) if (e.state !== 'dead') this.killEnemy(e);
+      for (const s of this.shots) if (s.hostile) s.life = 0;
+      this.hud.setObjective('');
+    }
+  }
+
+  private nextPattern(b: Boss): void {
+    const p1: Boss['pattern'][] = ['fan', 'stomp', 'lane', 'fan', 'lane', 'stomp', 'rain'];
+    const p2: Boss['pattern'][] = ['rain', 'fan', 'stomp', 'lane', 'rain', 'lane', 'fan', 'stomp'];
+    const list = b.phase2 ? p2 : p1;
+    b.pattern = list[b.order % list.length];
+    b.order++;
+    if (b.phase2 && b.summonCd <= 0) {
+      b.pattern = 'summon';
+    }
+    b.state = 'windup';
+    b.t = 0;
+    b.count = 0;
+    const p = this.p;
+    b.angle = Math.atan2(p.x - b.x, p.z - b.z);
+    if (b.pattern === 'stomp') b.ring = this.fx.ring(b.x, b.z, 4.6, 0xff3a1a);
+    if (b.pattern === 'lane') {
+      const mat = additive(hdr(0xff2a1a, 1.2), TEX.beam, 0.4);
+      const m = new THREE.Mesh(floorPlane, mat);
+      const len = 20;
+      m.scale.set(2.8, 1, len);
+      m.position.set(b.x + Math.sin(b.angle) * (len / 2 + 1), 0.05, b.z + Math.cos(b.angle) * (len / 2 + 1));
+      m.rotation.y = b.angle;
+      m.renderOrder = 2;
+      this.stage.scene.add(m);
+      b.lane = m;
+    }
+  }
+
+  private updateBoss(dt: number): void {
+    const b = this.boss;
+    if (!b) return;
+    const p = this.p;
+    const m = b.model;
+    b.t += dt;
+    b.flash = Math.max(0, b.flash - dt);
+    b.exposed = Math.max(0, b.exposed - dt);
+    b.summonCd -= dt;
+    m.setFlash(b.flash > 0 ? 1.5 : b.exposed > 0 ? 0.15 + Math.sin(this.time * 10) * 0.1 : 0);
+    let pose = 0;
+    let w = 0;
+    let walk = 0;
+    const toP = Math.atan2(p.x - b.x, p.z - b.z);
+    const dist = Math.hypot(p.x - b.x, p.z - b.z);
+    const faceTo = (a: number, rate: number) => (b.face += angleDiff(a, b.face) * Math.min(1, dt * rate));
+    const speedK = b.phase2 ? 1.3 : 1;
+    switch (b.state) {
+      case 'dormant':
+        m.root.position.y = -7;
+        break;
+      case 'rising': {
+        const k = Math.min(1, b.t / 2.6);
+        m.root.position.y = -7 + (1 - Math.pow(1 - k, 3)) * 7;
+        if (Math.random() < 0.6) this.fx.burst(b.x + (Math.random() - 0.5) * 4, 0.2, b.z + (Math.random() - 0.5) * 4, 0xff5a1a, 3, 2, 5, 3);
+        this.stage.addShake(0.02);
+        pose = 4;
+        w = k;
+        if (k >= 1) {
+          b.state = 'recover';
+          b.t = 0;
+          this.stage.addShake(0.8);
+          this.fx.shock(b.x, b.z, 8, 0xff3a1a, 0.7);
+        }
+        break;
+      }
+      case 'idle':
+      case 'recover': {
+        faceTo(toP, 3);
+        const hall = this.crypt.rooms[0];
+        if (dist > 6.5) {
+          const nx = b.x + Math.sin(b.face) * 1.8 * speedK * dt;
+          const nz = b.z + Math.cos(b.face) * 1.8 * speedK * dt;
+          if (Math.hypot(nx - hall.cx, nz - hall.cz) < 15) {
+            b.x = nx;
+            b.z = nz;
+            walk = 1;
+          }
+        }
+        if (b.t > (b.phase2 ? 0.7 : 1.2)) this.nextPattern(b);
+        break;
+      }
+      case 'windup': {
+        const wind = { fan: 0.8, stomp: 1.0, lane: 0.9, rain: 0.7, summon: 1.2 }[b.pattern] / speedK;
+        w = Math.min(1, b.t / wind);
+        pose = { fan: 1, stomp: 2, lane: 3, rain: 4, summon: 4 }[b.pattern];
+        if (b.pattern === 'fan') faceTo(toP, 4);
+        else faceTo(b.pattern === 'lane' ? b.angle : toP, 6);
+        if (b.ring) b.ring.mat.opacity = 0.3 + w * 0.7;
+        if (b.lane) (b.lane.material as THREE.MeshBasicMaterial).opacity = 0.25 + w * 0.6 + Math.sin(this.time * 25) * 0.1;
+        if (b.t >= wind) {
+          b.state = 'act';
+          b.t = 0;
+          b.count = 0;
+          this.bossAct(b, true);
+        }
+        break;
+      }
+      case 'act': {
+        pose = { fan: 1, stomp: 2, lane: 3, rain: 4, summon: 4 }[b.pattern];
+        w = 1;
+        if (b.pattern === 'fan') {
+          faceTo(toP, 2);
+          if (b.t > 0.35 * (b.count + 1) / speedK && b.count < 3) {
+            b.count++;
+            this.bossAct(b, false);
+          }
+          if (b.count >= 3 && b.t > 1.2 / speedK) {
+            b.state = 'recover';
+            b.t = 0;
+          }
+        } else if (b.t > 0.6) {
+          b.state = 'recover';
+          b.t = 0;
+        }
+        if (b.pattern === 'stomp') w = Math.max(0, 1 - b.t * 4);
+        break;
+      }
+      case 'dying': {
+        const k = Math.min(1, b.t / 3);
+        pose = 4;
+        w = 1 - k;
+        m.root.position.y = -k * k * 7;
+        m.root.rotation.z = Math.sin(b.t * 30) * 0.03 * (1 - k);
+        if (Math.random() < 0.8) this.fx.burst(b.x + (Math.random() - 0.5) * 3, 1 + Math.random() * 4, b.z + (Math.random() - 0.5) * 3, 0xff6a1a, 4, 3, 3, 3);
+        this.stage.addShake(0.03);
+        if (b.t > 0.2 && b.t - dt <= 0.2) {
+          this.stage.post.grade.uniforms.flash.value = 0.4;
+          this.fx.light(b.x, 3, b.z, 0xff7a3a, 150, 1.5, 25);
+          this.hud.announce('The Devil falls', 'The chains go slack');
+        }
+        if (b.t > 3.2 && this.state === 'play') {
+          m.root.visible = false;
+          this.ending();
+        }
+        break;
+      }
+    }
+    m.root.position.x = b.x;
+    m.root.position.z = b.z;
+    m.root.rotation.y = b.face;
+    m.update(dt, pose, w, walk, b.phase2);
+  }
+
+  private bossAct(b: Boss, first: boolean): void {
+    const p = this.p;
+    switch (b.pattern) {
+      case 'fan': {
+        if (first) {
+          b.count = 0;
+          return;
+        }
+        const n = b.phase2 ? 11 : 7;
+        const spread = b.phase2 ? 1.5 : 1.1;
+        const hand = new THREE.Vector3();
+        b.model.hand.getWorldPosition(hand);
+        const base = Math.atan2(p.x - b.x, p.z - b.z) + (b.count % 2 ? 0.06 : -0.06);
+        for (let k = 0; k < n; k++) {
+          const a = base - spread / 2 + (spread * k) / (n - 1);
+          const orb = new Orb(this.stage.scene, 0xff5a1a, 0.22, 1.3);
+          const sx = b.x + Math.sin(a) * 1.8;
+          const sz = b.z + Math.cos(a) * 1.8;
+          this.shots.push({ orb, x: sx, z: sz, vx: Math.sin(a) * 8.5, vz: Math.cos(a) * 8.5, life: 3.2, dmg: 1, hostile: true, r: 0.42, target: null, speed: 8.5 });
+        }
+        this.fx.light(hand.x, hand.y, hand.z, 0xff5a1a, 60, 0.3, 14);
+        this.fx.burst(hand.x, hand.y, hand.z, 0xff6a1a, 20, 4, 2, 3);
+        break;
+      }
+      case 'stomp': {
+        if (b.ring) this.fx.endRing(b.ring);
+        b.ring = null;
+        this.stage.addShake(0.9);
+        this.fx.shock(b.x, b.z, 4.8, 0xff5a2a, 0.5);
+        this.fx.burst(b.x, 0.3, b.z, 0xa08070, 60, 8, 3, 0.8);
+        this.fx.scorch(b.x, b.z, 3.5);
+        if (dist2(p, b) < 4.8 * 4.8) this.hurtPlayer(2, b.x, b.z);
+        const mat = additive(hdr(0xff4a1a, 2.2), TEX.ring, 1);
+        const mesh = new THREE.Mesh(floorPlane, mat);
+        mesh.position.set(b.x, 0.06, b.z);
+        mesh.renderOrder = 2;
+        this.stage.scene.add(mesh);
+        this.waves.push({ x: b.x, z: b.z, r: 2, max: b.phase2 ? 20 : 16, mesh, hit: false });
+        break;
+      }
+      case 'lane': {
+        const a = b.angle;
+        b.lane?.removeFromParent();
+        b.lane = null;
+        this.stage.addShake(0.7);
+        for (let d = 2; d < 21; d += 1.5) {
+          const x = b.x + Math.sin(a) * d;
+          const z = b.z + Math.cos(a) * d;
+          this.fx.burst(x, 0.3, z, 0xff5a1a, 6, 2, 4, 3);
+        }
+        this.fx.light(b.x + Math.sin(a) * 6, 1.5, b.z + Math.cos(a) * 6, 0xff5a1a, 80, 0.5, 18);
+        // Is the hero inside the lane rectangle?
+        const rx = p.x - b.x;
+        const rz = p.z - b.z;
+        const along = rx * Math.sin(a) + rz * Math.cos(a);
+        const across = Math.abs(rx * Math.cos(a) - rz * Math.sin(a));
+        if (along > 0 && along < 21 && across < 1.4 + HERO_R) this.hurtPlayer(2, b.x, b.z);
+        break;
+      }
+      case 'rain': {
+        const n = b.phase2 ? 9 : 6;
+        for (let k = 0; k < n; k++) {
+          let x = p.x;
+          let z = p.z;
+          if (k > 0) {
+            const a = Math.random() * Math.PI * 2;
+            const d = 1.5 + Math.random() * 6;
+            x += Math.cos(a) * d;
+            z += Math.sin(a) * d;
+          }
+          if (!this.crypt.isOpen(x, z)) continue;
+          const delay = 0.8 + k * 0.12 + Math.random() * 0.3;
+          const orb = new Orb(this.stage.scene, 0xff5a1a, 0.3, 0);
+          orb.set(x, z);
+          this.strikes.push({ x, z, r: 1.8, delay, ring: this.fx.ring(x, z, 1.8, 0xff3a1a), kind: 'meteor', orb });
+        }
+        this.fx.shock(b.x, b.z, 6, 0xff3a1a, 0.6);
+        break;
+      }
+      case 'summon': {
+        b.summonCd = 18;
+        this.stage.addShake(0.6);
+        const hall = this.crypt.rooms[0];
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * Math.PI * 2 + Math.random();
+          const x = hall.cx + Math.cos(a) * 7;
+          const z = hall.cz + Math.sin(a) * 7;
+          const spot = this.crypt.nearestFloor(x, z);
+          this.fx.burst(spot.x, 0.5, spot.z, 0xff3a1a, 30, 3, 5, 3);
+          this.fx.shock(spot.x, spot.z, 1.5, 0xff3a1a);
+          this.addEnemy('imp', spot.x, spot.z, true);
+        }
+        break;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- debug hooks
+
+  giveCard(id: CardId): void {
+    if (this.cards.includes(id) || this.cards.length >= 4) return;
+    this.cards.push(id);
+    this.hud.setSlot(this.cards.length - 1, id);
+  }
+
+  killAll(): void {
+    for (const e of this.enemies) if (e.state !== 'dead') this.killEnemy(e);
+  }
+
+  gotoFloor(n: number): void {
+    this.startFloor(n);
+    this.state = 'play';
+    this.hud.hideOverlay();
+    this.hud.hideChoice();
+  }
+}
+
+function dist2(a: { x: number; z: number }, b: { x: number; z: number }): number {
+  return (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+}

@@ -38,6 +38,7 @@ Each prototype is a standalone game in its own folder under `prototypes/`, with 
 | [prototypes/01-topdown](prototypes/01-topdown) | Flat top-down roguelite, 6 Majors, pick 1 of 3, The World boss | 5173 |
 | [prototypes/02-spread-25d](prototypes/02-spread-25d) | Core loop proposal (Reader, Past / Present / Future, trials), 3/4 view, dark and lit | 5174 |
 | [prototypes/03-hd2d](prototypes/03-hd2d) | HD-2D look in three.js: pixel sprites in a lit 3D world, bloom, tilt-shift. 3 floors of The Falling Keep, The World boss, ending | 5175 |
+| [prototypes/04-3d](prototypes/04-3d) | Full 3D in three.js, code-built models, dark crypt lit by torch and braziers. Start with 0 arcana, pick 1 of 3 after each floor, 4 floors, The Devil boss, ending | 5176 |
 
 Run one:
 
