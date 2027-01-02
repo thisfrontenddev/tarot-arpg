@@ -4,7 +4,7 @@
     {
       "id": "tarot-arpg-hub",
       "title": "Tarot ARPG hub",
-      "description": "The team home page: where we are, the four prototypes and their loops, how each uses tarot, and the open decisions.",
+      "description": "The team home page: where we are, the five prototypes and their loops, how each uses tarot, and the open decisions.",
       "type": "standalone",
       "category": "design",
       "created": "2027-01-02",
@@ -174,6 +174,59 @@
         {
           "name": "Playtest notes",
           "path": "PLAYTEST.md"
+        }
+      ],
+      "status": "active",
+      "defaultStep": 0
+    },
+    {
+      "id": "prototype-05-rejected-cards",
+      "title": "Prototype 05 · Rejected Cards",
+      "description": "Prototype 04 plus one mechanic: keep 1 of 3 cards, and the dungeon takes one you refused and uses it on every later floor.",
+      "type": "group",
+      "category": "prototype",
+      "created": "2027-01-01",
+      "updated": "2027-01-02",
+      "folder": "prototypes/05-rejected-cards",
+      "cover": "docs/cover.png",
+      "steps": [
+        {
+          "name": "README",
+          "path": "README.md"
+        },
+        {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
+        },
+        {
+          "name": "Playtest notes",
+          "path": "PLAYTEST.md"
+        }
+      ],
+      "status": "active",
+      "defaultStep": 0
+    },
+    {
+      "id": "jam-rules-and-credits",
+      "title": "Jam rules, credits and AI tools",
+      "description": "The jam rules we must follow, and the third-party work and AI tools to declare when we submit.",
+      "type": "group",
+      "category": "research",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "folder": ".",
+      "steps": [
+        {
+          "name": "Jam rules",
+          "path": "context/jam-rules.md"
+        },
+        {
+          "name": "Credits",
+          "path": "CREDITS.md"
+        },
+        {
+          "name": "AI tools",
+          "path": "AI-TOOLS.md"
         }
       ],
       "status": "active",

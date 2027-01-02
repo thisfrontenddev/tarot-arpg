@@ -45,6 +45,7 @@ Each prototype is a standalone game in its own folder under `prototypes/`, with 
 | [prototypes/02-spread-25d](prototypes/02-spread-25d) | Core loop proposal (Reader, Past / Present / Future, trials), 3/4 view, dark and lit | [LOOP.md](prototypes/02-spread-25d/LOOP.md) | 5174 |
 | [prototypes/03-hd2d](prototypes/03-hd2d) | HD-2D look in three.js: pixel sprites in a lit 3D world, bloom, tilt-shift. 3 floors of The Falling Keep, The World boss, ending | [LOOP.md](prototypes/03-hd2d/LOOP.md) | 5175 |
 | [prototypes/04-3d](prototypes/04-3d) | Full 3D in three.js, code-built models, dark crypt lit by torch and braziers. Start with 0 arcana, pick 1 of 3 after each floor, 4 floors, The Devil boss, ending | [LOOP.md](prototypes/04-3d/LOOP.md) | 5176 |
+| [prototypes/05-rejected-cards](prototypes/05-rejected-cards) | Prototype 04 plus "rejected cards shape the dungeon": keep 1 of 3, the dungeon takes 1 you refused and uses it on every later floor. 3 deals, 4 floors, The Devil boss, ending | [LOOP.md](prototypes/05-rejected-cards/LOOP.md) | 5177 |
 
 Run one:
 
