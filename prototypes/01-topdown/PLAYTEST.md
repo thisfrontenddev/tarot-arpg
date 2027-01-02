@@ -43,7 +43,7 @@ Bad
 - Fog was nearly black past the light radius; lightened it a bit so silhouettes still show.
 
 Ideas
-- Theme hazards are mostly passive. The proposal in docs/core-loop.md (per-domain trials) would give each level a goal beyond "reach the exit".
+- Theme hazards are mostly passive. The proposal in ../02-spread-25d/docs/core-loop.md (per-domain trials) would give each level a goal beyond "reach the exit".
 
 ## Milestone 4: The World and the full run loop
 

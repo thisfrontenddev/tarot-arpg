@@ -2,6 +2,8 @@
 
 Same core idea as 02, rebuilt in real 3D to get the HD-2D look: pixel sprites standing in a lit 3D world, with bloom, a tilt-shift depth of field and cast shadows. A full short run: three floors of **The Falling Keep** (The Tower), then **The World** boss, then your reading as the ending.
 
+The gameplay loop this prototype tests, and how it uses tarot: [LOOP.md](LOOP.md).
+
 ## Run it
 
 ```

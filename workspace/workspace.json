@@ -1,0 +1,183 @@
+{
+  "$schema": "./workspace.schema.json",
+  "entities": [
+    {
+      "id": "tarot-arpg-hub",
+      "title": "Tarot ARPG hub",
+      "description": "The team home page: where we are, the four prototypes and their loops, how each uses tarot, and the open decisions.",
+      "type": "standalone",
+      "category": "design",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "folder": "workspace/tarot-arpg",
+      "steps": [
+        {
+          "name": "Hub",
+          "path": "index.html"
+        }
+      ],
+      "status": "active",
+      "pinned": true,
+      "defaultStep": 0
+    },
+    {
+      "id": "ideas",
+      "title": "Ideas to test",
+      "description": "Game ideas the team wants to try before any prototype exists. Editable from the viewer.",
+      "type": "standalone",
+      "category": "design",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "folder": "workspace/ideas",
+      "steps": [
+        {
+          "name": "Ideas",
+          "path": "ideas.card.json",
+          "viewer": "card"
+        }
+      ],
+      "status": "active",
+      "pinned": true,
+      "defaultStep": 0
+    },
+    {
+      "id": "concepts",
+      "title": "Early brainstorm: five variations",
+      "description": "The concept page written before prototyping: five ways to build the game. Not decided.",
+      "type": "standalone",
+      "category": "design",
+      "created": "2027-01-01",
+      "updated": "2027-01-02",
+      "folder": "docs",
+      "steps": [
+        {
+          "name": "Concept page",
+          "path": "concepts.html"
+        }
+      ],
+      "status": "active",
+      "defaultStep": 0,
+      "phase": "Brainstorm"
+    },
+    {
+      "id": "prototype-01-topdown",
+      "title": "Prototype 01 · Top-down",
+      "description": "Flat top-down roguelite, 6 Majors, pick 1 of 3, The World boss.",
+      "type": "group",
+      "category": "prototype",
+      "created": "2027-01-01",
+      "updated": "2027-01-02",
+      "folder": "prototypes/01-topdown",
+      "cover": "docs/cover.png",
+      "status": "active",
+      "defaultStep": 0,
+      "steps": [
+        {
+          "name": "README",
+          "path": "README.md"
+        },
+        {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
+        },
+        {
+          "name": "Playtest notes",
+          "path": "PLAYTEST.md"
+        },
+        {
+          "name": "Brief",
+          "path": "PROMPT.md"
+        }
+      ]
+    },
+    {
+      "id": "prototype-02-spread-25d",
+      "title": "Prototype 02 · The Spread (2.5D)",
+      "description": "Core loop proposal in a lit 3/4 view: the Reader, Past / Present / Future, trials.",
+      "type": "group",
+      "category": "prototype",
+      "created": "2027-01-01",
+      "updated": "2027-01-02",
+      "folder": "prototypes/02-spread-25d",
+      "cover": "docs/cover.png",
+      "status": "active",
+      "defaultStep": 0,
+      "steps": [
+        {
+          "name": "README",
+          "path": "README.md"
+        },
+        {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
+        },
+        {
+          "name": "Playtest notes",
+          "path": "PLAYTEST.md"
+        },
+        {
+          "name": "Core loop proposal",
+          "path": "docs/core-loop.html"
+        },
+        {
+          "name": "Proposal (text)",
+          "path": "docs/core-loop.md"
+        }
+      ]
+    },
+    {
+      "id": "prototype-03-hd2d",
+      "title": "Prototype 03 · HD-2D",
+      "description": "Pixel sprites in a lit three.js world. Three floors of The Falling Keep, The World boss, the reading ending.",
+      "type": "group",
+      "category": "prototype",
+      "created": "2027-01-01",
+      "updated": "2027-01-02",
+      "folder": "prototypes/03-hd2d",
+      "cover": "docs/cover.png",
+      "status": "active",
+      "defaultStep": 0,
+      "steps": [
+        {
+          "name": "README",
+          "path": "README.md"
+        },
+        {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
+        },
+        {
+          "name": "Playtest notes",
+          "path": "PLAYTEST.md"
+        }
+      ]
+    },
+    {
+      "id": "prototype-04-3d",
+      "title": "Prototype 04 · Arcana Crypt (3D)",
+      "description": "Full 3D, code-built low-poly models. Start with 0 arcana, pick 1 of 3 per floor, 4 floors, The Devil boss.",
+      "type": "group",
+      "category": "prototype",
+      "created": "2027-01-01",
+      "updated": "2027-01-02",
+      "folder": "prototypes/04-3d",
+      "cover": "docs/floor.png",
+      "steps": [
+        {
+          "name": "README",
+          "path": "README.md"
+        },
+        {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
+        },
+        {
+          "name": "Playtest notes",
+          "path": "PLAYTEST.md"
+        }
+      ],
+      "status": "active",
+      "defaultStep": 0
+    }
+  ]
+}

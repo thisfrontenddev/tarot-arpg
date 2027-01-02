@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Workspace registry",
+  "description": "Cards shown in the team workspace. Format adapted from mr-mak-workspace (MIT).",
+  "type": "object",
+  "required": ["entities"],
+  "properties": {
+    "entities": { "type": "array", "items": { "$ref": "#/$defs/entity" } }
+  },
+  "$defs": {
+    "entity": {
+      "type": "object",
+      "required": ["id", "title", "description", "type", "category", "created", "folder", "steps", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Stable id. Never change it once other cards or links use it." },
+        "title": { "type": "string" },
+        "description": { "type": "string", "description": "One or two sentences for the home card." },
+        "type": { "enum": ["standalone", "group"], "description": "standalone = one tab, group = several tabs." },
+        "category": { "enum": ["design", "prototype", "art", "audio", "research", "tech"] },
+        "created": { "type": "string", "format": "date" },
+        "updated": { "type": "string", "format": "date", "description": "Last day the card's content changed meaningfully." },
+        "folder": { "type": "string", "description": "Folder of the card's files, relative to the repo root (not to workspace/)." },
+        "icon": { "type": "string", "description": "Emblem image, relative to folder." },
+        "cover": { "type": "string", "description": "Home card image (PNG, JPEG, WebP or GIF, up to 8 MB), relative to folder." },
+        "phase": { "type": "string", "maxLength": 80, "description": "Short current phase, shown as a chip." },
+        "progress": {
+          "type": "object",
+          "required": ["done", "total"],
+          "properties": {
+            "done": { "type": "integer", "minimum": 0 },
+            "total": { "type": "integer", "minimum": 1 },
+            "label": { "type": "string" }
+          }
+        },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+        "defaultStep": { "type": "integer", "minimum": 0, "description": "Tab opened by default. Omitted = latest tab." },
+        "status": { "enum": ["active", "done", "archived"] },
+        "pinned": { "type": "boolean" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["name", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "Tab label." },
+        "path": { "type": "string", "description": "File relative to the card's folder: .html (iframe), .md (formatted), image, or .card.json." },
+        "viewer": { "enum": ["card"], "description": "card = editable .card.json gallery or research page." }
+      }
+    }
+  }
+}

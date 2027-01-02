@@ -1,0 +1,21 @@
+{
+  "format": "mrmak-card",
+  "version": 1,
+  "template": "research",
+  "title": "Ideas to test",
+  "summary": "Game ideas the team wants to try, before any prototype exists. Add one with **Edit** in the workspace viewer. When an idea gets a prototype, link its `LOOP.md` here and set the status to *In progress*.",
+  "items": [
+    {
+      "id": "rejected-cards-shape-the-dungeon",
+      "title": "Rejected cards shape the dungeon",
+      "body": "**The hook:** the two cards you don't pick matter. You take the card you pick. The dungeon gets the cards you reject, as their **reversed** side.\n\nWhy: it stands out, and the level is different each time you play. The team likes it more than \"the card you pick shapes the level\" (prototypes 01 and 02).\n\nSample cards (AI-generated samples, not final):\n\n| Card | If you pick it | If you reject it (the dungeon gets it reversed) |\n| --- | --- | --- |\n| The Tower | Your hits cause explosions. | The floor collapses as you fight. |\n| Death | Killed enemies rise to fight for you. | Enemies revive once. |\n| The Hermit | You turn invisible when standing still. | The level goes dark. |\n\nTarot here is a factor outside the player's skills: it sets the dungeon's rules. No prototype tests it yet.\n\nProposed by StOnyE in the team chat on 2027-01-01. Kermit: \"the vision is great\". The story that goes with it: see **The premise: the lives you refuse**.",
+      "status": "idea"
+    },
+    {
+      "id": "premise-the-lives-you-refuse",
+      "title": "The premise: the lives you refuse",
+      "body": "**The story that goes with \"rejected cards shape the dungeon\".** \"Every card you refuse, you'll have to fight\" is the plot as well as the mechanic.\n\nYou're The Fool. You wake up in a strange place with no memory. A masked Reader deals you three cards: each is a life you could have lived. Take a card and you remember that life and gain its power. The lives you refuse don't vanish: they're down there with you, angry you didn't choose them.\n\n**How it plays out**\n\n| Levels | Act | What happens |\n| --- | --- | --- |\n| 1–2 | Denial | Enemies seem like plain monsters, but some know your name. |\n| 3–4 | Recognition | Elites talk about the life you turned down. The mini-boss is the first one with your face. |\n| 5–7 | Truth | You learn you died, and this reading decides who you were. |\n| Final boss | The Unlived | Every life you refused, merged into one. It asks why it wasn't good enough. |\n| Twist | | The Reader takes off the mask: it's you. You've been dealing your own cards. |\n\n**Three endings, by how many cards you steal back**\n\n- None: you win, but leave as an empty person.\n- Some: you accept one life and its regrets.\n- Most: you make peace with the boss instead of killing it. In tarot terms, you reach The World, the last card.\n\n**What the team said (2027-01-02)**\n\n- Cambo: figure out how levels play out from how the cards are implemented first. Asked whether the Major Arcana should drive only the story, not in-game assets or abilities.\n- Kermit: \"yeah I think I prefer that for now\".\n\nLeaning, not decided: Majors drive the story, not abilities. Open question: how you \"steal back\" a card is not defined yet.\n\nProposed by StOnyE in the team chat on 2027-01-01, as a rough draft.",
+      "status": "idea"
+    }
+  ]
+}
