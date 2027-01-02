@@ -2,6 +2,8 @@
 
 A full 3D take on the core loop, in three.js. You start with **no arcana**. Clear a floor, step on the altar, and pick **1 of 3** Major cards. Four floors of crypt, then the boss: **XV · The Devil**. Everything is low-poly and built in code: faceted, flat-shaded characters lofted from cross-sections, walls of chamfered stone blocks, hand-cut flagstones. No asset files, no textures on stone or bodies.
 
+The gameplay loop this prototype tests, and how it uses tarot: [LOOP.md](LOOP.md).
+
 ![Floor 2](docs/floor.png)
 
 ![A fight on floor 3](docs/fight.png)

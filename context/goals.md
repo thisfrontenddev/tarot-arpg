@@ -5,22 +5,28 @@ Agents read this before working. Keep it short and current.
 ## Jam
 
 - Four-person team, one-month game jam.
-- Top-down action roguelite where every skill is a tarot card.
+- A tarot-themed action game.
 - Feature freeze on day 22.
 
-## Prototype
+## Where we are
+
+The core concept and gameplay loop are **not decided**. Each prototype tests its own loop, written in its `LOOP.md`. No prototype's loop is the game's loop until the team says so.
+
+Tarot doesn't have to mean "each card is a skill". The team wants to test other uses, for example tarot as a factor outside the skills.
+
+Ideas waiting for a prototype are in `workspace/ideas/ideas.card.json` (the "Ideas to test" card in the viewer). The team likes "rejected cards shape the dungeon": the cards you don't pick go to the dungeon, reversed. Its story, "the lives you refuse", is the second entry on that card: you're The Fool, each card is a life, and the lives you refuse wait in the dungeon to fight you.
+
+Leaning, not decided (2027-01-02): the Major Arcana drive the story, not in-game abilities. Kermit is for it; Cambo raised the question and wants the card rules settled before level design.
+
+## Prototype goal
 
 A full run: a few levels, then an end boss. When that works, the prototype is done.
 
-## Scope for the jam version
-
-- 10 Major Arcana
-- 6 enemy types
-- 2 bosses
-- No meta-progression
-
 ## Open decisions
 
-- Team vote on the variation (see the prototypes)
+- Core concept and gameplay loop
+- What tarot does in the game
+- Scope targets (content counts depend on the concept)
+- Meta-progression
 - Engine
 - Art style

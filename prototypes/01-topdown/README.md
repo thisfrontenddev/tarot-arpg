@@ -2,6 +2,8 @@
 
 First prototype: a flat top-down action roguelite where every skill is a Major Arcana card. Built from the brief in [PROMPT.md](PROMPT.md).
 
+The gameplay loop this prototype tests, and how it uses tarot: [LOOP.md](LOOP.md).
+
 ## Run it
 
 ```

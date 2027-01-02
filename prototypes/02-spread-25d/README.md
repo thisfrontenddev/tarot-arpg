@@ -1,6 +1,8 @@
 # Prototype 02: The Spread (2.5D, lit)
 
-It follows the core loop proposal: the Fool sits with the Reader, draws Past / Present / Future, and each card opens a domain with its own trial. The World is the last card.
+It follows the [core loop proposal](docs/core-loop.md): the Fool sits with the Reader, draws Past / Present / Future, and each card opens a domain with its own trial. The World is the last card.
+
+The gameplay loop this prototype tests, and how it uses tarot: [LOOP.md](LOOP.md).
 
 ## Run it
 

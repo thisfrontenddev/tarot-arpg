@@ -1,12 +1,13 @@
 # Tarot ARPG: agent rules
 
-Game jam repo: a top-down action roguelite where every skill is a tarot card. Four people, one month, each using their own AI harness. These rules apply to every agent.
+Game jam repo for a tarot-themed action game. Four people, one month, each using their own AI harness. The core concept and gameplay loop are not decided yet. These rules apply to every agent.
 
 ## Read first
 
 - `context/goals.md`: jam goals, scope and open decisions.
 - `context/preferences.md`: how the team works.
 - `knowledge/`: decisions already made. Don't re-propose a settled decision without saying why.
+- `workspace/ideas/ideas.card.json`: ideas the team wants to test. Add new game ideas there, with status `idea`.
 - `processes/`: step-by-step workflows (add a prototype, add a card). Follow them.
 - `.agents/skills/`: project skills (Claude Code copies in `.claude/skills/`).
 
@@ -14,6 +15,7 @@ Game jam repo: a top-down action roguelite where every skill is a tarot card. Fo
 
 - Stored content in English.
 - Each prototype is standalone in `prototypes/NN-name/`. Never add a root-level dependency a prototype needs to run.
+- Each prototype's gameplay loop lives in its `LOOP.md`. Don't present one prototype's loop (for example "cards are skills") as the game's concept.
 - Every deliverable the team should see gets a card in `workspace/workspace.json`. Use the `workspace-authoring` skill. Bump the card's `updated` date after meaningful changes.
 - After playtesting a prototype, add notes to its `PLAYTEST.md`, newest first.
 - A decision the team settles goes in `knowledge/` (one file per topic: what, why, date).
@@ -25,8 +27,8 @@ Game jam repo: a top-down action roguelite where every skill is a tarot card. Fo
 
 | Path | What |
 | --- | --- |
-| `docs/` | Concept and core loop pages |
-| `prototypes/` | One standalone game per folder |
+| `docs/` | Early concept brainstorm (not decided) |
+| `prototypes/` | One standalone game per folder, each with README, LOOP and PLAYTEST |
 | `workspace/` | Card registry (`workspace.json`) and shared report style |
 | `tools/workspace/` | Local viewer for the cards (`npm run dev`, port 3009) |
 | `context/`, `knowledge/`, `processes/` | Goals, decisions, workflows |

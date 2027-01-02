@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en" data-mak-theme="custom">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarot ARPG · Team hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap">
+<link rel="stylesheet" href="../_shared/report.css">
+<link rel="stylesheet" href="hub.css">
+<script defer src="../_shared/report.js"></script>
+<script defer src="hub.js"></script>
+</head>
+<body>
+<div class="shell">
+
+  <aside class="rail">
+    <a class="brand" href="#overview">
+      <span class="brand-card" aria-hidden="true">0</span>
+      <span>TAROT ARPG<small>Game jam · team hub</small></span>
+    </a>
+    <div class="rail-label">Team hub</div>
+    <nav class="rail-nav" role="tablist" aria-label="Hub sections">
+      <button role="tab" id="tab-overview" aria-controls="overview" aria-selected="true" data-page="overview"><span>01</span>Overview</button>
+      <button role="tab" id="tab-prototypes" aria-controls="prototypes" aria-selected="false" tabindex="-1" data-page="prototypes"><span>02</span>Prototypes</button>
+      <button role="tab" id="tab-tarot" aria-controls="tarot" aria-selected="false" tabindex="-1" data-page="tarot"><span>03</span>Uses of tarot</button>
+      <button role="tab" id="tab-decisions" aria-controls="decisions" aria-selected="false" tabindex="-1" data-page="decisions"><span>04</span>Decisions</button>
+    </nav>
+    <div class="rail-foot">
+      <p><span class="dot"></span>Exploring</p>
+      <p class="muted">Concept and loop still open.</p>
+      <a href="../../docs/concepts.html" target="_blank" rel="noreferrer">Early brainstorm ↗</a>
+    </div>
+  </aside>
+
+  <main class="pages">
+
+    <!-- 01 OVERVIEW -->
+    <section class="page" id="overview" role="tabpanel" aria-labelledby="tab-overview">
+      <p class="eyebrow">Game jam · four people · one month</p>
+      <h1>A tarot game,<br>still taking shape.</h1>
+      <p class="lede">A tarot-themed action game. The core concept and gameplay loop are open: each prototype tests its own loop, and none of them is the game yet. Tarot doesn't have to mean "cards are skills".</p>
+
+      <figure class="hero">
+        <img src="../../prototypes/04-3d/docs/fight.png" alt="Prototype 04: a fight on floor 3 of the Arcana Crypt, lit by a torch" loading="lazy">
+        <figcaption>
+          <span class="hero-kicker">Prototype 04 · Arcana Crypt</span>
+          <strong>Four prototypes, four loops.</strong>
+          <span class="hero-note">Gameplay capture</span>
+        </figcaption>
+      </figure>
+
+      <div class="actions">
+        <button class="btn primary" data-go="prototypes">See the prototypes →</button>
+        <button class="btn" data-go="tarot">How they use tarot</button>
+      </div>
+
+      <div class="stats">
+        <div><b>4</b><span>prototypes, each a full run</span></div>
+        <div><b>2</b><span>ideas waiting for a prototype</span></div>
+        <div><b>22</b><span>feature freeze (day)</span></div>
+      </div>
+
+      <h2>How we work</h2>
+      <div class="pillars">
+        <article><h3>Loops live with prototypes</h3><p>Each prototype has a <code>LOOP.md</code>: its run, how it uses tarot, and what it tests. Shared docs don't pick a loop.</p></article>
+        <article><h3>Prototypes stand alone</h3><p>Each one has its own folder and dependencies, so trying a new idea never breaks another.</p></article>
+        <article><h3>Everything is a card</h3><p>Every deliverable gets a card in the workspace viewer, so the team sees what exists.</p></article>
+        <article><h3>Decisions get written down</h3><p>When the team settles something, it goes in <code>knowledge/</code>. Until then it stays open.</p></article>
+      </div>
+    </section>
+
+    <!-- 02 PROTOTYPES -->
+    <section class="page" id="prototypes" role="tabpanel" aria-labelledby="tab-prototypes" hidden>
+      <p class="eyebrow">Four loops tried</p>
+      <h1>Play them,<br>then compare.</h1>
+      <p class="lede">Each prototype is a full run with a boss and an ending. The loop below is that prototype's own, not a decision.</p>
+
+      <div class="protos">
+        <article class="proto">
+          <img src="../../prototypes/01-topdown/docs/cover.png" alt="Prototype 01: a Crumbling Ruins level seen from above" loading="lazy">
+          <div class="proto-body">
+            <p class="proto-kicker">01 · Phaser · flat top-down</p>
+            <h3>Top-down</h3>
+            <ol class="loop"><li>Pick 1 of 3 cards</li><li>Its level: reach the exit</li><li>Pick again, 3 levels</li><li>The World boss</li></ol>
+            <p class="learned"><span>Learned</span>Generated levels read as natural caves. Standing in a pack drains health very fast.</p>
+            <a class="loop-link" href="../../prototypes/01-topdown/LOOP.md" target="_blank" rel="noreferrer">LOOP.md ↗</a>
+            <code>cd prototypes/01-topdown && npm run dev</code><span class="port">:5173</span>
+          </div>
+        </article>
+        <article class="proto">
+          <img src="../../prototypes/02-spread-25d/docs/cover.png" alt="Prototype 02: the Reader's table with three cards to choose from" loading="lazy">
+          <div class="proto-body">
+            <p class="proto-kicker">02 · Phaser · 2.5D, dark and lit</p>
+            <h3>The Spread</h3>
+            <ol class="loop"><li>The Reader deals: pick Past</li><li>Its domain and trial</li><li>Present, then Future</li><li>The World, then your reading</li></ol>
+            <p class="learned"><span>Learned</span>Each trial changes how you play. The Moon's darkness is the strongest mood.</p>
+            <a class="loop-link" href="../../prototypes/02-spread-25d/LOOP.md" target="_blank" rel="noreferrer">LOOP.md ↗</a>
+            <code>cd prototypes/02-spread-25d && npm run dev</code><span class="port">:5174</span>
+          </div>
+        </article>
+        <article class="proto">
+          <img src="../../prototypes/03-hd2d/docs/cover.png" alt="Prototype 03: the Fool with a sword in The Falling Keep, lit by torches" loading="lazy">
+          <div class="proto-body">
+            <p class="proto-kicker">03 · three.js · HD-2D</p>
+            <h3>HD-2D</h3>
+            <ol class="loop"><li>Three cards, set from the start</li><li>The keep collapses: run</li><li>3 floors</li><li>The World, then your reading</li></ol>
+            <p class="learned"><span>Learned</span>The boss reads as the big card from the title. A player who never dodges dies in under 25 seconds.</p>
+            <a class="loop-link" href="../../prototypes/03-hd2d/LOOP.md" target="_blank" rel="noreferrer">LOOP.md ↗</a>
+            <code>cd prototypes/03-hd2d && npm run dev</code><span class="port">:5175</span>
+          </div>
+        </article>
+        <article class="proto">
+          <img src="../../prototypes/04-3d/docs/floor.png" alt="Prototype 04: floor 2 of the Arcana Crypt" loading="lazy">
+          <div class="proto-body">
+            <p class="proto-kicker">04 · three.js · full 3D, low-poly</p>
+            <h3>Arcana Crypt</h3>
+            <ol class="loop"><li>Start with no cards</li><li>Clear the floor, wake the altar</li><li>Pick 1 of 3, 4 floors</li><li>The Devil, then your reading</li></ol>
+            <p class="learned"><span>Learned</span>Faceted models read as shapes at about 280 fps. The Devil is hard to judge at game zoom.</p>
+            <a class="loop-link" href="../../prototypes/04-3d/LOOP.md" target="_blank" rel="noreferrer">LOOP.md ↗</a>
+            <code>cd prototypes/04-3d && npm run dev</code><span class="port">:5176</span>
+          </div>
+        </article>
+      </div>
+      <p class="fine">Run <code>npm install</code> once in a prototype folder before the first <code>npm run dev</code>. Full notes in each prototype's PLAYTEST.md.</p>
+    </section>
+
+    <!-- 03 USES OF TAROT -->
+    <section class="page" id="tarot" role="tabpanel" aria-labelledby="tab-tarot" hidden>
+      <p class="eyebrow">What the cards have done so far</p>
+      <h1>Tarot, used<br>eight ways. Ten soon.</h1>
+      <p class="lede">Every prototype so far makes cards into skills. The other uses vary. This table is a map of what has been tried, to see what hasn't.</p>
+
+      <div class="table-wrap">
+        <table class="matrix">
+          <thead><tr><th>Use of tarot</th><th>01</th><th>02</th><th>03</th><th>04</th><th>Idea</th></tr></thead>
+          <tbody>
+            <tr><td>Cards are skills</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
+            <tr><td>The picked card shapes the next level</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
+            <tr><td>Each card's level has its own trial</td><td class="no">·</td><td class="yes">●</td><td class="part">1 card</td><td class="no">·</td><td class="no">·</td></tr>
+            <tr><td>Spread positions (Past, Present, Future…)</td><td class="no">·</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
+            <tr><td>The reading is the ending</td><td class="no">·</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
+            <tr><td>A Major is the boss</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
+            <tr><td>Reversed cards as a risk dial</td><td class="no">·</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
+            <tr><td>Card pairs make combos</td><td class="no">·</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
+            <tr class="idea-row"><td>Rejected cards shape the dungeon, reversed</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="idea">●</td></tr>
+            <tr class="idea-row"><td>Majors drive the story, not abilities</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="idea">●</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="fine">From each prototype's LOOP.md. In 03 the three cards are fixed and only The Tower's trial exists. "Idea" is not prototyped yet.</p>
+
+      <h2>Not tried yet</h2>
+      <div class="open-box">
+        <p class="proto-kicker">Idea · proposed 2027-01-01</p>
+        <h3>Rejected cards shape the dungeon</h3>
+        <p>The two cards you don't pick matter: you take the card you pick, and the dungeon gets the cards you reject, as their reversed side. The level changes every run, and tarot sets the dungeon's rules instead of being only a skill.</p>
+        <div class="table-wrap idea-table">
+          <table>
+            <thead><tr><th>Card</th><th>If you pick it</th><th>If you reject it</th></tr></thead>
+            <tbody>
+              <tr><td>The Tower</td><td>Your hits cause explosions.</td><td>The floor collapses as you fight.</td></tr>
+              <tr><td>Death</td><td>Killed enemies rise to fight for you.</td><td>Enemies revive once.</td></tr>
+              <tr><td>The Hermit</td><td>You turn invisible when standing still.</td><td>The level goes dark.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>The premise: the lives you refuse</h3>
+        <p>You're The Fool, with no memory. A masked Reader deals three cards, each a life you could have lived. The one you take gives you its power. The ones you refuse wait in the dungeon, angry. "Every card you refuse, you'll have to fight" is the plot as well as the mechanic.</p>
+        <div class="table-wrap idea-table">
+          <table>
+            <thead><tr><th>Levels</th><th>Act</th><th>What happens</th></tr></thead>
+            <tbody>
+              <tr><td>1–2</td><td>Denial</td><td>Enemies seem like plain monsters, but some know your name.</td></tr>
+              <tr><td>3–4</td><td>Recognition</td><td>Elites talk about the life you turned down. The mini-boss has your face.</td></tr>
+              <tr><td>5–7</td><td>Truth</td><td>You learn you died, and this reading decides who you were.</td></tr>
+              <tr><td>Boss</td><td>The Unlived</td><td>Every refused life, merged into one. It asks why it wasn't good enough.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Twist: the Reader is you. Three endings, by how many cards you steal back: none (you leave empty), some (you accept one life), most (you make peace with the boss and reach The World).</p>
+        <p class="fine">Sample cards, not final. Full entry and new ideas: the <strong>Ideas to test</strong> card in the workspace viewer. A prototype for it follows <a href="../../processes/add-a-prototype.md" target="_blank" rel="noreferrer">add a prototype</a>.</p>
+      </div>
+    </section>
+
+    <!-- 04 DECISIONS -->
+    <section class="page" id="decisions" role="tabpanel" aria-labelledby="tab-decisions" hidden>
+      <p class="eyebrow">What's settled, what isn't</p>
+      <h1>Mostly open,<br>on purpose.</h1>
+      <p class="lede">Nothing below is decided until it's written in <code>knowledge/</code>.</p>
+
+      <h2>Open</h2>
+      <div class="board">
+        <article class="todo"><span class="state">Open</span><h3>Core concept and loop</h3><p>Four loops tried, one per prototype. None chosen.</p></article>
+        <article class="todo"><span class="state">Open</span><h3>What tarot does</h3><p>Skills in every prototype so far. Leaning since 2027-01-02: the Major Arcana drive the story, not abilities (Kermit for, Cambo asking).</p></article>
+        <article class="todo"><span class="state">Open</span><h3>Engine</h3><p>Tried: Phaser (01, 02) and three.js (03, 04).</p></article>
+        <article class="todo"><span class="state">Open</span><h3>Art style</h3><p>Tried: flat 2D, lit pixel 2.5D, HD-2D, low-poly 3D.</p></article>
+        <article class="todo"><span class="state">Open</span><h3>Scope</h3><p>Content counts and meta-progression depend on the concept.</p></article>
+      </div>
+
+      <h2>Settled</h2>
+      <div class="board">
+        <article class="todo settled"><span class="state">Settled</span><h3>Feature freeze on day 22</h3><p>A week left for polish.</p></article>
+        <article class="todo settled"><span class="state">Settled</span><h3>Prototypes stand alone</h3><p>Own folder, own dependencies, own LOOP.md.</p></article>
+      </div>
+
+      <h2>Team files</h2>
+      <ul class="links">
+        <li><a href="../../context/goals.md" target="_blank" rel="noreferrer">context/goals.md</a><span>Goals and open decisions</span></li>
+        <li><a href="../../knowledge/README.md" target="_blank" rel="noreferrer">knowledge/</a><span>Decisions already made</span></li>
+        <li><a href="../../processes/add-a-prototype.md" target="_blank" rel="noreferrer">processes/</a><span>How we add prototypes and cards</span></li>
+        <li><a href="../../AGENTS.md" target="_blank" rel="noreferrer">AGENTS.md</a><span>Rules for every AI agent in the repo</span></li>
+      </ul>
+    </section>
+
+  </main>
+</div>
+</body>
+</html>

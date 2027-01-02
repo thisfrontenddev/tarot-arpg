@@ -2,13 +2,52 @@
   "$schema": "./workspace.schema.json",
   "entities": [
     {
+      "id": "tarot-arpg-hub",
+      "title": "Tarot ARPG hub",
+      "description": "The team home page: where we are, the four prototypes and their loops, how each uses tarot, and the open decisions.",
+      "type": "standalone",
+      "category": "design",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "folder": "workspace/tarot-arpg",
+      "steps": [
+        {
+          "name": "Hub",
+          "path": "index.html"
+        }
+      ],
+      "status": "active",
+      "pinned": true,
+      "defaultStep": 0
+    },
+    {
+      "id": "ideas",
+      "title": "Ideas to test",
+      "description": "Game ideas the team wants to try before any prototype exists. Editable from the viewer.",
+      "type": "standalone",
+      "category": "design",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "folder": "workspace/ideas",
+      "steps": [
+        {
+          "name": "Ideas",
+          "path": "ideas.card.json",
+          "viewer": "card"
+        }
+      ],
+      "status": "active",
+      "pinned": true,
+      "defaultStep": 0
+    },
+    {
       "id": "concepts",
-      "title": "Game concept",
-      "description": "Top-down action roguelite where every skill is a tarot card. The concept page for the jam.",
+      "title": "Early brainstorm: five variations",
+      "description": "The concept page written before prototyping: five ways to build the game. Not decided.",
       "type": "standalone",
       "category": "design",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "folder": "docs",
       "steps": [
         {
@@ -17,32 +56,8 @@
         }
       ],
       "status": "active",
-      "pinned": true,
-      "defaultStep": 0
-    },
-    {
-      "id": "core-loop",
-      "title": "Core loop: every run is a reading",
-      "description": "Past, Present, Future: the card you pick fills the spread and opens the next level. Not yet agreed by the team.",
-      "type": "group",
-      "category": "design",
-      "created": "2027-01-01",
-      "updated": "2027-01-01",
-      "folder": "docs",
-      "phase": "Proposal",
-      "steps": [
-        {
-          "name": "Visual page",
-          "path": "core-loop.html"
-        },
-        {
-          "name": "Written proposal",
-          "path": "core-loop.md"
-        }
-      ],
-      "status": "active",
-      "pinned": true,
-      "defaultStep": 0
+      "defaultStep": 0,
+      "phase": "Brainstorm"
     },
     {
       "id": "prototype-01-topdown",
@@ -51,7 +66,7 @@
       "type": "group",
       "category": "prototype",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "folder": "prototypes/01-topdown",
       "cover": "docs/cover.png",
       "status": "active",
@@ -60,6 +75,10 @@
         {
           "name": "README",
           "path": "README.md"
+        },
+        {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
         },
         {
           "name": "Playtest notes",
@@ -78,7 +97,7 @@
       "type": "group",
       "category": "prototype",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "folder": "prototypes/02-spread-25d",
       "cover": "docs/cover.png",
       "status": "active",
@@ -89,8 +108,20 @@
           "path": "README.md"
         },
         {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
+        },
+        {
           "name": "Playtest notes",
           "path": "PLAYTEST.md"
+        },
+        {
+          "name": "Core loop proposal",
+          "path": "docs/core-loop.html"
+        },
+        {
+          "name": "Proposal (text)",
+          "path": "docs/core-loop.md"
         }
       ]
     },
@@ -101,7 +132,7 @@
       "type": "group",
       "category": "prototype",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "folder": "prototypes/03-hd2d",
       "cover": "docs/cover.png",
       "status": "active",
@@ -110,6 +141,10 @@
         {
           "name": "README",
           "path": "README.md"
+        },
+        {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
         },
         {
           "name": "Playtest notes",
@@ -131,6 +166,10 @@
         {
           "name": "README",
           "path": "README.md"
+        },
+        {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
         },
         {
           "name": "Playtest notes",
