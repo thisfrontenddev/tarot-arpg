@@ -9,7 +9,7 @@ Filled in from what the repo shows on January 2, 2027. Anything it can't prove i
 | Tool | Model | Used for | Evidence |
 | --- | --- | --- | --- |
 | Claude (app or harness **to confirm**) | Claude Opus 5.5 | Prototypes 01 to 04, the 02 core loop proposal, and the team workspace, rules and docs | `Co-Authored-By: Claude Opus 5.5` on every non-merge commit up to January 2, 2027 |
-| Claude Code, run in T3 Code | Claude Opus 5.6 | Prototype 05 (code, text, docs, screenshots, scripted checks), this file, `CREDITS.md` and `context/jam-rules.md` | Recorded by the agent during that work. Git also holds local T3 Code checkpoints. |
+| Claude Code, run in T3 Code | Claude Opus 5.6 | Prototypes 05 and 06 (code, text, docs, screenshots, scripted checks and a scripted player for balance), this file, `CREDITS.md` and `context/jam-rules.md` | Recorded by the agent during that work. Git also holds local T3 Code checkpoints. |
 | Claude artifacts | **to confirm** | Hosting the concept page, `docs/concepts.html` | claude.ai link in the root `README.md` |
 
 ## To confirm with the team

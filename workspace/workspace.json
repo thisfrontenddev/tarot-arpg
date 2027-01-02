@@ -4,7 +4,7 @@
     {
       "id": "tarot-arpg-hub",
       "title": "Tarot ARPG hub",
-      "description": "The team home page: where we are, the five prototypes and their loops, how each uses tarot, and the open decisions.",
+      "description": "The team home page: where we are, the six prototypes and their loops, how each uses tarot, and the open decisions.",
       "type": "standalone",
       "category": "design",
       "created": "2027-01-02",
@@ -188,6 +188,33 @@
       "created": "2027-01-01",
       "updated": "2027-01-02",
       "folder": "prototypes/05-rejected-cards",
+      "cover": "docs/cover.png",
+      "steps": [
+        {
+          "name": "README",
+          "path": "README.md"
+        },
+        {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
+        },
+        {
+          "name": "Playtest notes",
+          "path": "PLAYTEST.md"
+        }
+      ],
+      "status": "active",
+      "defaultStep": 0
+    },
+    {
+      "id": "prototype-06-survivors",
+      "title": "Prototype 06 · Survivors",
+      "description": "Prototype 05's cards in a survivors-style run: automatic attacks, a card at each level-up, elites that give back the dungeon's cards, The Devil at 5:00.",
+      "type": "group",
+      "category": "prototype",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "folder": "prototypes/06-survivors",
       "cover": "docs/cover.png",
       "steps": [
         {

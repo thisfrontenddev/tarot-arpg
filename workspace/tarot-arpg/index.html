@@ -45,7 +45,7 @@
         <img src="../../prototypes/04-3d/docs/fight.png" alt="Prototype 04: a fight on floor 3 of the Arcana Crypt, lit by a torch" loading="lazy">
         <figcaption>
           <span class="hero-kicker">Prototype 04 · Arcana Crypt</span>
-          <strong>Five prototypes, five loops.</strong>
+          <strong>Six prototypes, six loops.</strong>
           <span class="hero-note">Gameplay capture</span>
         </figcaption>
       </figure>
@@ -56,7 +56,7 @@
       </div>
 
       <div class="stats">
-        <div><b>5</b><span>prototypes, each a full run</span></div>
+        <div><b>6</b><span>prototypes, each a full run</span></div>
         <div><b>1</b><span>idea waiting for a prototype</span></div>
         <div><b>22</b><span>feature freeze (day)</span></div>
       </div>
@@ -72,7 +72,7 @@
 
     <!-- 02 PROTOTYPES -->
     <section class="page" id="prototypes" role="tabpanel" aria-labelledby="tab-prototypes" hidden>
-      <p class="eyebrow">Five loops tried</p>
+      <p class="eyebrow">Six loops tried</p>
       <h1>Play them,<br>then compare.</h1>
       <p class="lede">Each prototype is a full run with a boss and an ending. The loop below is that prototype's own, not a decision.</p>
 
@@ -132,6 +132,17 @@
             <code>cd prototypes/05-rejected-cards && npm run dev</code><span class="port">:5177</span>
           </div>
         </article>
+        <article class="proto">
+          <img src="../../prototypes/06-survivors/docs/cover.png" alt="Prototype 06: the hero surrounded in the arena, with fallen enemies rising in purple rings" loading="lazy">
+          <div class="proto-body">
+            <p class="proto-kicker">06 · three.js · built on 05</p>
+            <h3>Survivors</h3>
+            <ol class="loop"><li>Attacks are automatic: move, aim, roll</li><li>Level up: keep 1 card, ranks 1 to 3</li><li>The dungeon takes one every second time, elites give them back</li><li>The Devil at 5:00</li></ol>
+            <p class="learned"><span>Learned</span>Nothing by hand yet. In winning scripted runs the dungeon's hand is empty by about 4:00.</p>
+            <a class="loop-link" href="../../prototypes/06-survivors/LOOP.md" target="_blank" rel="noreferrer">LOOP.md ↗</a>
+            <code>cd prototypes/06-survivors && npm run dev</code><span class="port">:5178</span>
+          </div>
+        </article>
       </div>
       <p class="fine">Run <code>npm install</code> once in a prototype folder before the first <code>npm run dev</code>. Full notes in each prototype's PLAYTEST.md.</p>
     </section>
@@ -139,31 +150,32 @@
     <!-- 03 USES OF TAROT -->
     <section class="page" id="tarot" role="tabpanel" aria-labelledby="tab-tarot" hidden>
       <p class="eyebrow">What the cards have done so far</p>
-      <h1>Tarot, used<br>nine ways. Ten soon.</h1>
+      <h1>Tarot, used<br>ten ways. More to come.</h1>
       <p class="lede">Every prototype so far makes cards into skills. The other uses vary. This table is a map of what has been tried, to see what hasn't.</p>
 
       <div class="table-wrap">
         <table class="matrix">
-          <thead><tr><th>Use of tarot</th><th>01</th><th>02</th><th>03</th><th>04</th><th>05</th><th>Idea</th></tr></thead>
+          <thead><tr><th>Use of tarot</th><th>01</th><th>02</th><th>03</th><th>04</th><th>05</th><th>06</th><th>Idea</th></tr></thead>
           <tbody>
-            <tr><td>Cards are skills</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
-            <tr><td>The picked card shapes the next level</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
-            <tr><td>Each card's level has its own trial</td><td class="no">·</td><td class="yes">●</td><td class="part">1 card</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
-            <tr><td>Spread positions (Past, Present, Future…)</td><td class="no">·</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
-            <tr><td>The reading is the ending</td><td class="no">·</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
-            <tr><td>A Major is the boss</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
-            <tr><td>Reversed cards as a risk dial</td><td class="no">·</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
-            <tr><td>Card pairs make combos</td><td class="no">·</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
-            <tr><td>Rejected cards shape the dungeon, reversed</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="yes">●</td><td class="no">·</td></tr>
-            <tr class="idea-row"><td>Majors drive the story, not abilities</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="idea">●</td></tr>
+            <tr><td>Cards are skills</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
+            <tr><td>The picked card shapes the next level</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
+            <tr><td>Each card's level has its own trial</td><td class="no">·</td><td class="yes">●</td><td class="part">1 card</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
+            <tr><td>Spread positions (Past, Present, Future…)</td><td class="no">·</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td></tr>
+            <tr><td>The reading is the ending</td><td class="no">·</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td></tr>
+            <tr><td>A Major is the boss</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
+            <tr><td>Reversed cards as a risk dial</td><td class="no">·</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
+            <tr><td>Card pairs make combos</td><td class="no">·</td><td class="yes">●</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td></tr>
+            <tr><td>Rejected cards shape the dungeon, reversed</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="yes">●</td><td class="yes">●</td><td class="no">·</td></tr>
+            <tr><td>Win back the dungeon's cards</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="yes">●</td><td class="no">·</td></tr>
+            <tr class="idea-row"><td>Majors drive the story, not abilities</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="no">·</td><td class="idea">●</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="fine">From each prototype's LOOP.md. In 03 the three cards are fixed and only The Tower's trial exists. "Idea" is not prototyped yet. In 05 the dungeon takes one of the two refused cards.</p>
+      <p class="fine">From each prototype's LOOP.md. In 03 the three cards are fixed and only The Tower's trial exists. "Idea" is not prototyped yet. In 05 and 06 the dungeon takes one of the refused cards.</p>
 
       <h2>The idea behind 05, and its story</h2>
       <div class="open-box">
-        <p class="proto-kicker">Proposed 2027-01-01 · mechanic in prototype 05, story not tried</p>
+        <p class="proto-kicker">Proposed 2027-01-01 · mechanic in prototypes 05 and 06, story not tried</p>
         <h3>Rejected cards shape the dungeon</h3>
         <p>The two cards you don't pick matter: you take the card you pick, and the dungeon gets the cards you reject, as their reversed side. The level changes every run, and tarot sets the dungeon's rules instead of being only a skill.</p>
         <div class="table-wrap idea-table">
@@ -202,9 +214,9 @@
 
       <h2>Open</h2>
       <div class="board">
-        <article class="todo"><span class="state">Open</span><h3>Core concept and loop</h3><p>Five loops tried, one per prototype. None chosen.</p></article>
+        <article class="todo"><span class="state">Open</span><h3>Core concept and loop</h3><p>Six loops tried, one per prototype. None chosen.</p></article>
         <article class="todo"><span class="state">Open</span><h3>What tarot does</h3><p>Skills in every prototype so far. Leaning since 2027-01-02: the Major Arcana drive the story, not abilities (Kermit for, Cambo asking).</p></article>
-        <article class="todo"><span class="state">Open</span><h3>Engine</h3><p>Tried: Phaser (01, 02) and three.js (03, 04, 05).</p></article>
+        <article class="todo"><span class="state">Open</span><h3>Engine</h3><p>Tried: Phaser (01, 02) and three.js (03 to 06).</p></article>
         <article class="todo"><span class="state">Open</span><h3>Art style</h3><p>Tried: flat 2D, lit pixel 2.5D, HD-2D, low-poly 3D.</p></article>
         <article class="todo"><span class="state">Open</span><h3>Scope</h3><p>Content counts and meta-progression depend on the concept.</p></article>
       </div>
