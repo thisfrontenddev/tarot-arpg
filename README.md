@@ -47,6 +47,7 @@ Each prototype is a standalone game in its own folder under `prototypes/`, with 
 | [prototypes/04-3d](prototypes/04-3d) | Full 3D in three.js, code-built models, dark crypt lit by torch and braziers. Start with 0 arcana, pick 1 of 3 after each floor, 4 floors, The Devil boss, ending | [LOOP.md](prototypes/04-3d/LOOP.md) | 5176 |
 | [prototypes/05-rejected-cards](prototypes/05-rejected-cards) | Prototype 04 plus "rejected cards shape the dungeon": keep 1 of 3, the dungeon takes 1 you refused and uses it on every later floor. 3 deals, 4 floors, The Devil boss, ending | [LOOP.md](prototypes/05-rejected-cards/LOOP.md) | 5177 |
 | [prototypes/06-survivors](prototypes/06-survivors) | Prototype 05's cards in a survivors-style run: one arena, automatic attacks, a card at each level-up. The dungeon takes a card every second level-up, elites give them back, The Devil at 5:00 | [LOOP.md](prototypes/06-survivors/LOOP.md) | 5178 |
+| [prototypes/07-extraction](prototypes/07-extraction) | Prototype 05's cards in an extraction run: bring up to 3 owned cards into a large crypt, find more, hold an exit for 8 seconds to keep them. Die and the dungeon has them next run. The Devil is optional | [LOOP.md](prototypes/07-extraction/LOOP.md) | 5179 |
 
 Run one:
 

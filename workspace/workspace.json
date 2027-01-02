@@ -4,7 +4,7 @@
     {
       "id": "tarot-arpg-hub",
       "title": "Tarot ARPG hub",
-      "description": "The team home page: where we are, the six prototypes and their loops, how each uses tarot, and the open decisions.",
+      "description": "The team home page: where we are, the seven prototypes and their loops, how each uses tarot, and the open decisions.",
       "type": "standalone",
       "category": "design",
       "created": "2027-01-02",
@@ -215,6 +215,33 @@
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "folder": "prototypes/06-survivors",
+      "cover": "docs/cover.png",
+      "steps": [
+        {
+          "name": "README",
+          "path": "README.md"
+        },
+        {
+          "name": "Gameplay loop",
+          "path": "LOOP.md"
+        },
+        {
+          "name": "Playtest notes",
+          "path": "PLAYTEST.md"
+        }
+      ],
+      "status": "active",
+      "defaultStep": 0
+    },
+    {
+      "id": "prototype-07-extraction",
+      "title": "Prototype 07 · Extraction",
+      "description": "Prototype 05's cards in an extraction run: bring cards you own, find more, hold an exit to keep them. Die and the dungeon has them next run. The Devil is optional.",
+      "type": "group",
+      "category": "prototype",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "folder": "prototypes/07-extraction",
       "cover": "docs/cover.png",
       "steps": [
         {
