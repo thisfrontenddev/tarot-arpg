@@ -1,0 +1,3 @@
+/* The shared report style lives with the content, in workspace/_shared, so
+   HTML reports can link it directly. The viewer pulls the same file in here. */
+@import '../../../../workspace/_shared/report.css';

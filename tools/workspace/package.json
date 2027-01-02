@@ -1,0 +1,28 @@
+{
+  "name": "tarot-arpg-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Team workspace viewer. Adapted from mr-mak-workspace (MIT), without its chat harness.",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc -b"
+  },
+  "dependencies": {
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.2",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "typescript": "~6.0.2",
+    "vite": "^8.0.4"
+  },
+  "engines": {
+    "node": ">=22.20.0"
+  }
+}

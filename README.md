@@ -5,6 +5,18 @@ Top-down action roguelite where every skill is a tarot card. Four-person team, o
 Concept page: [docs/concepts.html](docs/concepts.html) (hosted copy: https://claude.ai/artifact/VmFJoEZPGspaU6s8KWMRVh)
 Core loop proposal: [docs/core-loop.md](docs/core-loop.md), visual page [docs/core-loop.html](docs/core-loop.html) (hosted copy: https://claude.ai/artifact/WGbhwX27cpa8MWHyxLaBMT)
 
+## Team workspace
+
+Every deliverable has a card in [workspace/workspace.json](workspace/workspace.json) (format: [workspace/README.md](workspace/README.md)). See them all in the local viewer:
+
+```
+cd tools/workspace
+npm install
+npm run dev
+```
+
+Agent rules for every harness: [AGENTS.md](AGENTS.md). Agents also read [context/](context), [knowledge/](knowledge), [processes/](processes) and the skills in [.agents/skills/](.agents/skills).
+
 ## Current direction
 
 - **Major Arcana only, for now.** Each Major card is a skill. Suits are parked.
